@@ -211,7 +211,7 @@ async function main() {
       await goPage(p);
       await shot(p);
       if (p === 'measure') {
-        const labels = ['一鍵校正', 'FIR 相位', 'ART 低頻', 'REW 曲線', '麥克風底噪', '房間模態', '早期反射', '衰減', '麥克風配對', '房間診斷', '左右對稱'];
+        const labels = ['一鍵校正', 'FIR 相位', 'ABC 低頻', 'REW 曲線', '麥克風底噪', '房間模態', '早期反射', '衰減', '麥克風配對', '房間診斷', '左右對稱'];
         for (const t of labels) { await tab(t); expect(await page.locator('#page-measure .tabpane.on').count() === 1, 'tab pane ' + t); await operate('measure'); }
         await tab('一鍵校正');
       } else await operate(p);
@@ -397,7 +397,7 @@ async function main() {
     await page.locator('#layoutPanel .keys button.key', { hasText: '2.0' }).click(); await page.waitForTimeout(900);
     let cfg = await lastBody(/\/api\/eapo\/console/); expect(/Copy: SL=0\.0 SR=0\.0/.test(cfg) || !/Channel: SL/.test(cfg), '2.0: rear channels not muted');
     await checkPayloads('layout2.0');
-    await goPage('measure'); await tab('ART 低頻');
+    await goPage('measure'); await tab('ABC 低頻');
     expect(await visible('#artNeed4'), 'ART must show the 4.0-only hint on a 2.0 layout');
     await goPage('settings');
     await page.locator('#layoutPanel .keys button.key', { hasText: '只有耳機' }).click(); await page.waitForTimeout(600);
@@ -474,14 +474,14 @@ async function main() {
 
   // ================================================================ measure tabs
   await step('measure: ART demo load -> compute -> apply writes ART files and a valid config', async () => {
-    await goPage('measure'); await tab('ART 低頻');
+    await goPage('measure'); await tab('ABC 低頻');
     await page.locator('#artDemoLoad').click(); await page.waitForTimeout(500);
     const calc = page.locator('#artBody button', { hasText: /^計算/ }); await calc.click();
-    await page.locator('#artBody button', { hasText: '套用 ART' }).waitFor({ timeout: 90000 });
+    await page.locator('#artBody button', { hasText: '套用 ABC' }).waitFor({ timeout: 90000 });
     await shot('measure-art-solved');
     expect(await page.locator('#artBody table.art-table').count() >= 1 && await page.locator('#artDetail').count() === 1 && await page.locator('#artExplain').count() === 1, 'ART report table + detail + explanation');
     const before = (await calls()).length;
-    await page.locator('#artBody button', { hasText: '套用 ART' }).click();
+    await page.locator('#artBody button', { hasText: '套用 ABC' }).click();
     await page.waitForFunction(n => window.__calls.length > n + 8, before, { timeout: 90000 });
     const c = await calls(); const files = c.filter(x => /\/api\/eapo\/file/.test(x.url)).map(x => decodeURIComponent(x.url));
     expect(files.some(f => /art_FL_48000\.wav/.test(f)) && files.some(f => /art_SR_/.test(f)) && files.some(f => /art_hp_/.test(f)), 'ART wav files not written: ' + files.slice(-6).join(','));
@@ -500,8 +500,8 @@ async function main() {
       expect(re.test(d.suggestedFilename()), 'zip name ' + d.suggestedFilename());
       const u = spawnSync('unzip', ['-l', f], { encoding: 'utf8' }); if (!u.error) { expect(/README\.txt/.test(u.stdout) && /combined_/.test(u.stdout) && /_44100\.wav/.test(u.stdout) && /_96000\.wav/.test(u.stdout), 'zip listing:\n' + u.stdout.slice(0, 600)); const t = spawnSync('unzip', ['-t', f], { encoding: 'utf8' }); expect(t.status === 0, 'unzip -t: ' + t.stdout.slice(-300)); }
     };
-    await goPage('measure'); await tab('ART 低頻');
-    { await page.locator('#artBody button', { hasText: /^計算/ }).click(); await page.locator('#artBody button', { hasText: '套用 ART' }).waitFor({ timeout: 90000 }); }
+    await goPage('measure'); await tab('ABC 低頻');
+    { await page.locator('#artBody button', { hasText: /^計算/ }).click(); await page.locator('#artBody button', { hasText: '套用 ABC' }).waitFor({ timeout: 90000 }); }
     expect(await page.locator('#artExport').count() === 1, 'ART export button');
     await check('#artExport', /art/);
     await tab('FIR 相位'); expect(await page.locator('#firExport').count() === 1, 'FIR export button');

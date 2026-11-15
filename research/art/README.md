@@ -1,6 +1,6 @@
-# ART-style multi-speaker bass correction: feasibility study
+# Active Bass Cancellation (ABC): multi-speaker bass correction: feasibility study
 
-**Question.** Can a 2 front + 2 rear speaker system in a small bedroom shorten bass ringing (modal decay) across the listening area, the way Dirac Live ART does? Which open-source pieces can we reuse, and what must we build?
+**Question.** Can a 2 front + 2 rear speaker system in a small bedroom shorten bass ringing (modal decay) across the listening area, the way Dirac Live's Active Room Treatment does? Which open-source pieces can we reuse, and what must we build?
 
 ## Method
 - Modal model of a rectangular room, 3.6 × 3.0 × 2.6 m, T60 0.45 s (`sim.py`). The front pair sits on a desk near the front wall; the rear pair is high, near the back wall. Each speaker has a 4th-order roll-off at 55–60 Hz.

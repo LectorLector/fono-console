@@ -163,19 +163,21 @@ Only the library (search, open albums, playlists) needs this step. Playback cont
 
 ---
 
-## 4.5 ART active bass control (experimental)
+## 4.5 Active Bass Cancellation (ABC) (experimental)
 
-Bass problems in a small room are not only "some frequencies are too loud" but also "the boom lasts too long" (modal ringing). Ordinary EQ can flatten the peak but cannot shorten the decay. ART lets a set of "helper" speakers play a precisely calculated signal that absorbs the standing waves the main speakers excite. The helpers can be the rear pair (4.x layouts) or the subwoofers (2.1, 2.2, 4.1, 4.2; setup in 4.7). A 2.0 layout or headphones-only has no helper speakers, and the ART tab tells you what is missing.
+Bass problems in a small room are not only "some frequencies are too loud" but also "the boom lasts too long" (modal ringing). Ordinary EQ can flatten the peak but cannot shorten the decay. Active Bass Cancellation (ABC) lets a set of "helper" speakers play a precisely calculated signal that absorbs the standing waves the main speakers excite. The helpers can be the rear pair (4.x layouts) or the subwoofers (2.1, 2.2, 4.1, 4.2; setup in 4.7). A 2.0 layout or headphones-only has no helper speakers, and the ABC tab tells you what is missing.
 
-**Before you start:** turn on **ART active bass correction (experimental)** in `Settings → Feature modules`. It is experimental and off by default. At the top of the tab is a collapsible **What is this?** panel that explains in plain words what it does, what you need, what to expect, the limits and how to undo it. Read it once.
+Similar in concept to Dirac Live's Active Room Treatment (ART); this project is not affiliated with Dirac.
+
+**Before you start:** turn on **Active Bass Cancellation (ABC) (experimental)** in `Settings → Feature modules`. It is experimental and off by default. At the top of the tab is a collapsible **What is this?** panel that explains in plain words what it does, what you need, what to expect, the limits and how to undo it. Read it once.
 
 ### Flow
 
-1. **Guided measurement:** `Measure → One-click`. Set "Number of mic positions" to **9 points (ART)** or **15 points (ART)** and select every speaker of your layout under "Speakers to measure" (including SW1 / SW2).
+1. **Guided measurement:** `Measure → One-click`. Set "Number of mic positions" to **9 points (ABC)** or **15 points (ABC)** and select every speaker of your layout under "Speakers to measure" (including SW1 / SW2).
    - Before each point the wizard shows a 3 × 5 position map: the top three rows are the horizontal plane (up = front), the bottom two rows are 15 cm up and 15 cm down, and the lit cell is the next position. The first point is at head position; the others are 25 cm front/back and left/right, and 15 cm up/down.
    - After each position a **quality check** runs: the signal-to-noise ratio must be at least 20 dB, and the bass level must be within 9 dB RMS of the neighbouring positions (within 0.3 m). If it fails you see "Position N / M: the quality of this point is poor…", and **Redo this point** repeats only that one without starting over. If you know it is fine, press **Accept and continue**.
    - Do not run the air conditioning, touch the volume knob or move the speakers during the measurement.
-2. **Settings:** open the **ART bass** tab.
+2. **Settings:** open the **ABC bass** tab.
    - **Who plays the bass** (shown only when the layout has subwoofers): "Front main speakers" (default) or "Subwoofer".
    - **Handover frequency** (default 120 Hz): below it the taking-part speakers work together. Higher, and a temperature change can easily make things worse.
    - **Max push** (default +12 dB) and **Bass floor** (default 35 Hz).
@@ -186,7 +188,7 @@ Bass problems in a small room are not only "some frequencies are too loud" but a
    - **Position weights** (expand with 9 or 15 points): the default is heavier in the centre and lighter outside; edit any point (0 = ignore it completely), and "Restore default weights" goes back.
 3. Press **Calculate (N points)** and read the prediction table (see "Reading the prediction" below).
 4. The details under the result list the automatically chosen λ and drive limit and the **preamp attenuation needed (X dB)**: it keeps the worst case of each speaker's "direct path plus bass filter" within 0 dBFS. It is applied automatically, so the overall volume is a little lower.
-5. If you are happy, press **Apply ART**; the mode switches to "ART bass". Use `Room` to switch back to other modes and compare.
+5. If you are happy, press **Apply ABC**; the mode switches to "ABC bass". Use `Room` to switch back to other modes and compare.
 6. **Verify:** in the "Verification measurement" section choose 3 points or 5 points and press **Verification measurement**. Put the microphone back at point N as instructed, and when it is steady press **Measure this point**. The result shows:
    - a **verdict**: Improved / No clear change / Worse / Not enough data, with how much the measured decay changed (and what was predicted);
    - three rows of decay time per band (before correction, predicted, measured) and a side-by-side bar chart;
@@ -201,7 +203,7 @@ Bass problems in a small room are not only "some frequencies are too loud" but a
 ### Honest expectations
 
 - In the simulated bedroom (3.6 × 3.0 × 2.6 m), predicting each left-out position from the others, decay at 40–63 Hz is shortened by about 25–50%, with little change above 80 Hz. **These are simulation numbers, not a promise.** Real rooms differ in wall materials, furniture and speaker placement; the effect can be smaller, or even negative.
-- So trust the verdict of the **Verification measurement**, not the prediction table alone. If it says "Worse" or "No clear change", switch the mode back to "Stereo" or "Quad" in `Room` to turn ART off at once; the filter files are kept.
+- So trust the verdict of the **Verification measurement**, not the prediction table alone. If it says "Worse" or "No clear change", switch the mode back to "Stereo" or "Quad" in `Room` to turn ABC off at once; the filter files are kept.
 - The demo site has no real microphone. Its verification result is simulated from the prediction plus a small temperature change and noise, is tagged "Simulated", and only demonstrates the flow.
 
 ### Limits
@@ -210,7 +212,7 @@ Bass problems in a small room are not only "some frequencies are too loud" but a
 - Temperature shifts the standing-wave frequencies (about 1% per 6 °C) and the effect shrinks with them; so do moving large furniture and opening or closing doors and windows. Measure again after changes.
 - It needs a quiet room to measure; noise makes the filters learn the wrong thing.
 - It does not extend the bass or fill deep nulls, and drive is not increased below each driver's low-frequency limit.
-- In ART mode a subwoofer that has no ART filter stays silent.
+- In ABC mode a subwoofer that has no ABC filter stays silent.
 
 Theory, simulations and limits: [research/art](../research/art/README.md).
 
@@ -221,8 +223,8 @@ After "Choose output devices", the setup wizard asks how your speakers are conne
 | Layout | What changes |
 |---|---|
 | Headphones only | The "Room" and "Measure" pages are hidden; headphone features stay on |
-| 2.0 stereo | Listening mode is fixed to stereo; Quad and Hafler keys are hidden; rear channels are muted; measurement and FIR list only FL/FR; the ART tab says what helper speakers it needs |
-| 2.1 with sub | Front pair plus one subwoofer (SW1, on LFE); mains high-passed and the sub low-passed; ART can use the sub as its helper |
+| 2.0 stereo | Listening mode is fixed to stereo; Quad and Hafler keys are hidden; rear channels are muted; measurement and FIR list only FL/FR; the ABC tab says what helper speakers it needs |
+| 2.1 with sub | Front pair plus one subwoofer (SW1, on LFE); mains high-passed and the sub low-passed; ABC can use the sub as its helper |
 | 2.2 with two subs | Front pair plus two subwoofers (SW1 on LFE, SW2 on C by default) |
 | 4.0 front + rear pairs | Everything (default) |
 | 4.1 with sub | 4.0 plus one subwoofer: all four speakers are high-passed and the bass goes to the sub |
@@ -356,10 +358,10 @@ Room diagnosis gains four items: L/R magnitude difference, L/R time difference v
 ## 4.10 Low-latency mode, filter export, sample rate and input warnings
 
 ### Low-latency mode
-The "Low latency" key in the top bar (and the toggle of the same name in Play → Quick switches) makes the console **skip every convolution**: the FIR phase correction, ART bass control and convolution reverb are not written to Equalizer APO, while the PEQ correction, per-channel gain and delay, and the subwoofer crossover (LR4, pure IIR) keep working. The key shows the latency: about 85 ms with the FIR on (ART filters are 1 s long), 0 ms in low-latency mode. Turn it on for video, games and live monitoring, off for critical music listening. The ART listening mode falls back to stereo with the normal PEQ while it is on.
+The "Low latency" key in the top bar (and the toggle of the same name in Play → Quick switches) makes the console **skip every convolution**: the FIR phase correction, ABC bass control and convolution reverb are not written to Equalizer APO, while the PEQ correction, per-channel gain and delay, and the subwoofer crossover (LR4, pure IIR) keep working. The key shows the latency: about 85 ms with the FIR on (ABC filters are 1 s long), 0 ms in low-latency mode. Turn it on for video, games and live monitoring, off for critical music listening. The ABC listening mode falls back to stereo with the normal PEQ while it is on.
 
-### Export filters (FIR and ART tabs)
-Both tabs have an "Export filters" button. The browser downloads one zip (nothing is uploaded) with: a 32-bit float mono WAV impulse response per channel at 44.1 / 48 / 96 kHz; one `combined_*` IR per channel that renders gain + polarity + delay + PEQ + FIR (+ ART) into a single impulse response; and a bilingual `README.txt` explaining channel names, sample rates, latency and how to load the files into CamillaDSP, Roon, HQPlayer and Equalizer APO. All combined files share one scale so the largest gain stays at or below 0 dBFS (the headroom in dB is listed in the README), and the level difference between channels is kept. Feed `combined_art_bass_*` the mono bass (L+R)/2 and `combined_art_main_*` each channel's own signal.
+### Export filters (FIR and ABC tabs)
+Both tabs have an "Export filters" button. The browser downloads one zip (nothing is uploaded) with: a 32-bit float mono WAV impulse response per channel at 44.1 / 48 / 96 kHz; one `combined_*` IR per channel that renders gain + polarity + delay + PEQ + FIR (+ ABC) into a single impulse response; and a bilingual `README.txt` explaining channel names, sample rates, latency and how to load the files into CamillaDSP, Roon, HQPlayer and Equalizer APO. All combined files share one scale so the largest gain stays at or below 0 dBFS (the headroom in dB is listed in the README), and the level difference between channels is kept. Feed `combined_art_bass_*` the mono bass (L+R)/2 and `combined_art_main_*` each channel's own signal.
 
 ### Sample rate alignment
 `Settings → Sample rate alignment` shows the Windows mix format of the default output device (for example 48 kHz / 24-bit). Spotify and YouTube Music are usually 44.1 kHz; when the format differs Windows resamples every track on the fly and a hint appears. Press "Open Windows sound panel" and set Playback → your speakers → Properties → Advanced → Default Format to match your source. The console deliberately offers no exclusive mode: WASAPI / ASIO exclusive mode bypasses the Windows audio engine, which is where Equalizer APO runs, so every EQ and correction would stop working.
@@ -378,10 +380,10 @@ All of this lives on the `07 Settings` page.
 `Updates` has an **Check for updates automatically** switch (on by default) and a **Check now** button. When the switch is on, the app asks `api.github.com` for the latest release when it starts, at most once every 24 hours (the answer is cached); it sends only the app version as the User-Agent. If a newer version exists, a small dot appears on the Settings rail button and the panel shows the release notes and an **Open the release page** button (it opens your browser). **Nothing is downloaded or installed automatically.** Turn the switch off and the app never contacts GitHub on its own.
 
 ### Correction profiles
-`Correction profiles` stores the correction part of your settings under a name: each speaker's gain, delay, polarity and correction filters, the subwoofer settings, FIR / ART settings, L/R symmetry, the target curve and the correction on/off keys. Tick **Include effects** to store the EQ / reverb chain as well.
+`Correction profiles` stores the correction part of your settings under a name: each speaker's gain, delay, polarity and correction filters, the subwoofer settings, FIR / ABC settings, L/R symmetry, the target curve and the correction on/off keys. Tick **Include effects** to store the EQ / reverb chain as well.
 1. Type a name and press **Save current settings as…**.
 2. **Load** applies a profile. Loading never changes the selected devices, the speaker layout, the channel mapping or the listening mode. If the profile was saved for another layout, you are asked first and only the correction values are applied.
-3. FIR / ART / phase filters are files that are rebuilt each time; a profile restores their settings, and switches them on only when the same build is still the current one (otherwise a notice tells you to rebuild).
+3. FIR / ABC / phase filters are files that are rebuilt each time; a profile restores their settings, and switches them on only when the same build is still the current one (otherwise a notice tells you to rebuild).
 4. **Rename**, **Export** (one profile) / **Export all** and **Import** (the file is validated; invalid profiles are skipped) share profiles between computers.
 5. **A/B**: choose profile A and B under "Quick switch". An **A/B** key appears in the top bar; each press loads the other profile, which is handy for comparing two corrections by ear.
 
@@ -480,7 +482,7 @@ Turn these on in `Settings → Feature modules`. Core features are on by default
 - **Mic pairing**: place two microphones at the same point, measure the same speaker, and store the difference curve; you can also import a UMIK-style `.txt` calibration file. Each microphone first records 10 s of silence (keep quiet during the countdown), then 1 / 2 / 4 / 8 sweeps (default 4); the sweeps are aligned on the main peak and averaged coherently, and the page shows "repeatability ±x dB" (a warning above 1 dB between 100 Hz and 10 kHz). Bands with a signal-to-noise ratio below 15 dB count as unreliable: they are greyed in the graph and the stored calibration is 0 dB there, with a 1/3-octave crossfade at the edges. Press Cancel to stop a measurement.
 - **Early reflections** and **room scan**: enter or import room dimensions, drag the seat and speakers on the floor plan to see where absorbers belong, which room modes your seat sits on a node of, and how far to move.
 - **Equal-loudness compensation** (Effects page): restores bass and treble per ISO 226 when listening quietly.
-- **ART**: robust fitting (covers three room variants at ±1% temperature), before/after prediction report plots, and combining ART with ordinary correction.
+- **ABC**: robust fitting (covers three room variants at ±1% temperature), before/after prediction report plots, and combining ABC with ordinary correction.
 - **No-signal guard**: if the sweep is not recorded during measurement, it stops and tells you whether the amplifier, input selection or volume is the problem.
 
 ---

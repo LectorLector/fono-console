@@ -130,7 +130,7 @@ function begin(name) {
   return true;
 }
 function end(name) { W.running = false; lockEnd(name); }
-const LOCK_NAME = { wizard: '一鍵校正', verify: '驗證量測', mic: '麥克風配對', pink: '粉紅噪音比對', art: 'ART 驗證' };
+const LOCK_NAME = { wizard: '一鍵校正', verify: '驗證量測', mic: '麥克風配對', pink: '粉紅噪音比對', art: 'ABC 驗證' };
 export const lockBeginExt = begin, lockEndExt = end;
 if (typeof navigator !== 'undefined' && navigator.mediaDevices?.addEventListener) navigator.mediaDevices.addEventListener('devicechange', () => { if (lockHolder()) W.devChanged = true; });
 /** After a run: audio devices appeared / vanished meanwhile (USB replug, Spark DAC headphone <-> speaker switch). */
@@ -596,7 +596,7 @@ function render(msg, waiting, opt = {}) {
     const settleSel = h('select', { id: 'wizSettle' }, ...[[900, '0.9 秒（預設）'], [1500, '1.5 秒'], [2500, '2.5 秒'], [4000, '4 秒（反應慢的電腦）']].map(([v, t]) => h('option', { value: v, selected: (+S.meas.settleMs || 900) === v ? '' : null }, t)));
     settleSel.onchange = () => { S.meas.settleMs = +settleSel.value; C.saveState(); };
     const chK = h('div', { class: 'keys' }, ...activeSpk(S).map(k => { const on = measChans().includes(k); const b = h('button', { class: 'key' + (on ? ' on' : ''), type: 'button' }, k); b.onclick = () => { const set = new Set(measChans()); set.has(k) ? set.delete(k) : set.add(k); S.meas.chans = activeSpk(S).filter(x => set.has(x)); C.saveState(); render(); }; return b; }));
-    const posK = keys({ options: [1, 3, 5, 9, 15].map(n => ({ id: n, label: n >= 9 ? `${n} 點（ART）` : `${n} 個位置` })), value: S.meas.positions, onInput: v => { S.meas.positions = v; C.saveState(); } });
+    const posK = keys({ options: [1, 3, 5, 9, 15].map(n => ({ id: n, label: n >= 9 ? `${n} 點（ABC）` : `${n} 個位置` })), value: S.meas.positions, onInput: v => { S.meas.positions = v; C.saveState(); } });
     const est = h('div', { class: 'hint', id: 'wizEstimate', style: 'margin:6px 0 0' });
     const upEst = () => { est.textContent = `預估時間：約 ${fmtDur(estimate())}（${measChans().length} 顆 × ${S.meas.positions} 個位置 × ${nSweeps()} 次掃頻${S.meas.checks ? '，含量測前檢查' : ''}；不含移動麥克風的時間）`; };
     const swK = keys({ options: [1, 2, 4].map(n => ({ id: n, label: n === 1 ? '1 次（最快）' : `${n} 次平均` })), value: nSweeps(), onInput: v => { S.meas.sweeps = v; C.saveState(); upEst(); } });
@@ -730,7 +730,7 @@ async function exportFir() {
   } catch (e) { toast(e.message === 'no-fir-source' ? '沒有可匯出的 FIR：請先選聲道，並做一鍵校正或改用分頻器模型' : '匯出失敗：' + e.message, true); }
 }
 async function exportArt() {
-  if (!A.sol) { toast('請先按「計算」，才能匯出這組 ART 濾波器', true); return; }
+  if (!A.sol) { toast('請先按「計算」，才能匯出這組 ABC 濾波器', true); return; }
   try { toast('產生濾波器中…'); await sleep(30); exportDone(buildExport(C.S, { kind: 'art', sol: A.sol })); }
   catch (e) { toast('匯出失敗：' + e.message, true); }
 }
@@ -795,7 +795,7 @@ export function buildMeasureWizard(root, firRoot, ctx, artRoot) {
   firRoot.append(h('div', { class: 'panel' }, h('div', { class: 'ph' }, h('span', { class: 'tag' }, 'F'), h('h2', {}, 'FIR 相位校正'), h('span', { class: 'en' }, 'Linear phase'), h('span', { class: 'rule' })), h('div', { id: 'firBody' })));
   if (artRoot) {
     artRoot.innerHTML = '';
-    artRoot.append(h('div', { class: 'panel' }, h('div', { class: 'ph' }, h('span', { class: 'tag' }, 'R'), h('h2', {}, 'ART 低頻主動校正'), h('span', { class: 'en' }, 'Active bass control · experimental'), h('span', { class: 'rule' })), h('div', { id: 'artBody' })));
+    artRoot.append(h('div', { class: 'panel' }, h('div', { class: 'ph' }, h('span', { class: 'tag' }, 'R'), h('h2', {}, '低頻主動抵消（ABC）'), h('span', { class: 'en' }, 'Active bass control · experimental'), h('span', { class: 'rule' })), h('div', { id: 'artBody' })));
   }
   setTimeout(() => { render(); renderFir(); renderArt(); }, 0);
   listDevices().then(() => render()).catch(() => render());
@@ -827,7 +827,7 @@ async function computeArt() {
   try {
     const sp = spectra(d.meas, 260, d.as.keys), o = artOpts(d.n);
     A.sol = solveART(sp, o); A.cv = predictCV(sp, o); A.drift = predictDrift(A.sol, C.S, 1); A.n = d.n;
-  } catch (e) { toast('ART 計算失敗：' + e.message, true); }
+  } catch (e) { toast('ABC 計算失敗：' + e.message, true); }
   A.busy = false; renderArt();
 }
 
@@ -847,7 +847,7 @@ async function applyArt() {
       preRing: sol.preRing ? Object.fromEntries(Object.entries(sol.preRing).map(([k, v]) => [k, { beforeDb: v.beforeDb, afterDb: v.afterDb }])) : null };
     S.room.mode = 'art';
     C.saveState(); await C.applyEapo(); C.syncAll(); A.verifyRes = null; renderArt();
-    toast('ART 已套用，聆聽模式切到「ART 低頻」');
+    toast('ABC 已套用，聆聽模式切到「ABC 低頻」');
   } catch (e) { toast('套用失敗：' + (e.body?.detail || e.message), true); }
 }
 
@@ -861,7 +861,7 @@ async function measureArtOnce() {
   stim.R = Float32Array.from(stim.L); stim.Rplay = null; stim.ref2Start = 0;   // no timing chirps here, so no drift estimate
   const a = await measureAveraged({ sweeps: nSweeps(), stim, grab: () => playAndRecord(stim),
     gate: x => { if (x.snrDb < 15) throw new Error(`沒有收到足夠的聲音（訊噪比 ${x.snrDb.toFixed(0)} dB）。請確認擴大機已開機、麥克風放在原本的位置。`); },
-    onSweep: (i, n) => { A.vmsg = `量測第 ${A.vpos + 1} 點（ART 已開啟）… 掃頻 ${i}/${n}，請保持安靜`; renderArt(); } });
+    onSweep: (i, n) => { A.vmsg = `量測第 ${A.vpos + 1} 點（ABC 已開啟）… 掃頻 ${i}/${n}，請保持安靜`; renderArt(); } });
   return a;
   } finally { lockEnd('art'); }
 }
@@ -880,7 +880,7 @@ async function verifyArt() {
       if (S.room.mode !== 'art') { S.room.mode = 'art'; C.saveState(); await C.applyEapo(); C.syncAll(); await sleep(settleMs()); }
       for (let i = 0; i < pos.length; i++) {
         A.vmsg = `驗證 ${i + 1} / ${pos.length}：把麥克風放回第 ${pos[i] + 1} 點（${GRID15[pos[i]]}），放穩後按下面的按鈕開始量測。`; A.vpos = pos[i]; A.vwait = true; renderArt();
-        await new Promise(res => { A.vresume = res; }); A.vwait = false; A.vmsg = `量測第 ${pos[i] + 1} 點（ART 已開啟）… 請保持安靜`; renderArt();
+        await new Promise(res => { A.vresume = res; }); A.vwait = false; A.vmsg = `量測第 ${pos[i] + 1} 點（ABC 已開啟）… 請保持安靜`; renderArt();
         after.push(await measureArtOnce());
       }
     }
@@ -921,7 +921,7 @@ function whatIsArt() {
         li('需要安靜的房間量測；噪音會讓濾波器學到錯的東西。'),
         li('不會增加低頻延伸，也不會把深凹陷補平；為保護喇叭，單體低頻下限以下不會加大推力。')),
       h('h4', {}, '如何還原'),
-      h('p', {}, '到「房間」把聆聽模式切回「立體聲」或「四聲道」即可立刻關閉；濾波器檔案保留，下次切回「ART 低頻」就會再用上。')));
+      h('p', {}, '到「房間」把聆聽模式切回「立體聲」或「四聲道」即可立刻關閉；濾波器檔案保留，下次切回「ABC 低頻」就會再用上。')));
 }
 
 function weightsEditor(n) {
@@ -941,7 +941,7 @@ function renderArt() {
   box.innerHTML = '';
   const S = C.S, a = S.room.art, d = artData(), as = d.as;
   box.append(whatIsArt());
-  box.append(h('p', { class: 'hint', 'data-ll-note': '', hidden: S.ui.lowLatency ? null : '' }, '低延遲模式開啟中：ART 不會寫進 Equalizer APO（聆聽模式「ART 低頻」會退回立體聲，並套用一般的 PEQ 矯正）；關閉低延遲模式才會套用。匯出濾波器不受影響。'));
+  box.append(h('p', { class: 'hint', 'data-ll-note': '', hidden: S.ui.lowLatency ? null : '' }, '低延遲模式開啟中：ABC 不會寫進 Equalizer APO（聆聽模式「ABC 低頻」會退回立體聲，並套用一般的 PEQ 矯正）；關閉低延遲模式才會套用。匯出濾波器不受影響。'));
   if (!as.ok) {
     box.append(h('div', { class: 'banner warn', id: 'artNeed4' }, '這個喇叭配置沒有可以協助的喇叭。需要後方一對（4.x）或重低音（2.1、2.2、4.1、4.2）才能使用。到「設定 → 喇叭配置」更換後即可。'));
     return;
@@ -971,8 +971,8 @@ function renderArt() {
   } else {
     box.append(h('div', { class: 'wiz-actions' },
       h('button', { class: 'btn primary', type: 'button', disabled: A.busy ? '' : null, onclick: computeArt }, A.busy ? '計算中…' : `計算（${d.n} 點）`),
-      A.sol ? h('button', { class: 'btn primary', type: 'button', onclick: applyArt }, '套用 ART') : null,
-      A.sol ? h('button', { class: 'btn', type: 'button', id: 'artExport', title: '把 ART 濾波器與「增益＋延遲＋PEQ＋ART」合成的單一 IR 打包成 zip（44.1／48／96 kHz，32 位元浮點 WAV），可載入 CamillaDSP、Roon、HQPlayer、Equalizer APO。', onclick: exportArt }, '匯出濾波器') : null));
+      A.sol ? h('button', { class: 'btn primary', type: 'button', onclick: applyArt }, '套用 ABC') : null,
+      A.sol ? h('button', { class: 'btn', type: 'button', id: 'artExport', title: '把 ABC 濾波器與「增益＋延遲＋PEQ＋ABC」合成的單一 IR 打包成 zip（44.1／48／96 kHz，32 位元浮點 WAV），可載入 CamillaDSP、Roon、HQPlayer、Equalizer APO。', onclick: exportArt }, '匯出濾波器') : null));
   }
   const rep = A.sol ? { bands: ART_BANDS, before: A.cv.before, cv: A.cv.after, drift: A.drift.after } : a.report;
   if (rep) {
@@ -1005,7 +1005,7 @@ function verifyPanel() {
   const a = C.S.room.art, v = a.verify, demo = !!window.__fonoDemo;
   const nK = keys({ options: [{ id: 3, label: '3 點' }, { id: 5, label: '5 點' }], value: A.vN, onInput: x => { A.vN = x; } });
   const root = h('div', { class: 'art-verify', id: 'artVerify' }, h('h3', { class: 'feat-h' }, '驗證量測'),
-    h('p', { class: 'hint', style: 'margin-top:0' }, '套用之後，在 ART 開啟的狀態下回到前幾個量測位置再量一次，用實測的低頻殘響時間和預測比較。' + (demo ? '示範模式沒有真的麥克風：結果是用預測加上 0.5% 的室溫變化和雜訊模擬出來的，僅供示範（模擬）。' : '')),
+    h('p', { class: 'hint', style: 'margin-top:0' }, '套用之後，在 ABC 開啟的狀態下回到前幾個量測位置再量一次，用實測的低頻殘響時間和預測比較。' + (demo ? '示範模式沒有真的麥克風：結果是用預測加上 0.5% 的室溫變化和雜訊模擬出來的，僅供示範（模擬）。' : '')),
     h('div', { class: 'wiz-actions', style: 'margin-top:8px' }, nK.el,
       h('button', { class: 'btn primary', type: 'button', id: 'artVerifyBtn', disabled: A.vbusy || !a.built ? '' : null, onclick: verifyArt }, A.vbusy ? '驗證中…' : demo ? '驗證量測（模擬）' : '驗證量測')));
   if (A.vbusy && A.vmsg) root.append(h('div', { class: 'wiz-run' }, h('div', { class: 'wiz-dot' }), h('b', {}, A.vmsg)), A.vwait ? h('div', { class: 'wiz-actions' }, posDiagram(A.vpos, 15), h('button', { class: 'btn primary', type: 'button', onclick: () => { const r = A.vresume; A.vresume = null; r && r(); } }, '開始量測這一點')) : '');

@@ -141,7 +141,7 @@ test('ART export: hp + per-speaker FIRs + combined main/bass files at every rate
   const res = buildExport(S, { kind: 'art', sol, rates: [48000] }), z = readZip(res.zip()), names = z.map(x => x.name);
   ok(names.includes('art_hp_48000.wav') && names.includes('combined_art_main_FL_48000.wav') && names.includes('combined_art_bass_SL_48000.wav'), names.join(','));
   for (const k of sol.solvedKeys) ok(names.includes(`art_${k}_48000.wav`));
-  ok(/ART/.test(new TextDecoder().decode(z[0].data)));
+  ok(/ABC/.test(new TextDecoder().decode(z[0].data)));
 });
 
 suite('latency readout');

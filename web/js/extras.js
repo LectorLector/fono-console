@@ -62,7 +62,7 @@ export function updatePanel(E) {
 // ================================================================ correction profiles
 const LAYOUT_NAME = { hp: '耳機', '2.0': '2.0', '2.1': '2.1', '2.2': '2.2', '4.0': '4.0', '4.1': '4.1', '4.2': '4.2' };
 /** Short toast text for what applyProfile reported. */
-const warnText = w => ({ layout: '設定檔是為另一種版面存的，版面沒有改變', 'fir-stale': 'FIR 檔案已不是存檔時那一份，FIR 維持原狀', 'art-stale': 'ART 檔案已不是存檔時那一份，ART 維持原狀', 'phase-stale': '左右相位 FIR 已不是存檔時那一份，維持原狀' }[w] || w);
+const warnText = w => ({ layout: '設定檔是為另一種版面存的，版面沒有改變', 'fir-stale': 'FIR 檔案已不是存檔時那一份，FIR 維持原狀', 'art-stale': 'ABC 檔案已不是存檔時那一份，ABC 維持原狀', 'phase-stale': '左右相位 FIR 已不是存檔時那一份，維持原狀' }[w] || w);
 
 export function loadProfile(E, p, { confirmed = false } = {}) {
   const S = E.S;
@@ -141,7 +141,7 @@ export function profilesPanel(E) {
     h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:10px' },
       h('button', { class: 'btn', type: 'button', onclick: () => E.S.profiles.length ? dl(E.S.profiles, `fono-profiles-${today()}.json`) : toast('沒有可以匯出的設定檔', true) }, '匯出全部'),
       h('button', { class: 'btn', type: 'button', onclick: () => imp.click() }, '匯入'), imp),
-    h('p', { class: 'hint' }, '設定檔記下每顆喇叭的增益、延遲、極性與矯正濾波器、重低音、FIR／ART、左右對稱與目標曲線。載入時不會更改裝置選擇或喇叭版面。'));
+    h('p', { class: 'hint' }, '設定檔記下每顆喇叭的增益、延遲、極性與矯正濾波器、重低音、FIR／ABC、左右對稱與目標曲線。載入時不會更改裝置選擇或喇叭版面。'));
   rerender();
   return box;
 }

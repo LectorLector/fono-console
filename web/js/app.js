@@ -24,12 +24,12 @@ import { initI18n, setLang, getLang, setData, t as tl } from './i18n.js';
 import * as applog from './applog.js';
 import { updatePanel, profilesPanel, backupPanel, bugReportPanel, abKey, checkUpdate, markUpdate } from './extras.js';
 applog.install();
-const LL_TIP = '低延遲模式：略過所有卷積（FIR 相位校正、ART 低頻主動校正、卷積混響），只保留 IIR 的 PEQ 矯正、音量、延遲與重低音分頻。適合看影片、打遊戲、即時監聽。FIR 約 85 ms；ART 的濾波器長 1 秒。';
+const LL_TIP = '低延遲模式：略過所有卷積（FIR 相位校正、低頻主動抵消（ABC）、卷積混響），只保留 IIR 的 PEQ 矯正、音量、延遲與重低音分頻。適合看影片、打遊戲、即時監聽。FIR 約 85 ms；ABC 的濾波器長 1 秒。';
 function setLowLatency(v) { S.ui.lowLatency = !!v; syncAll(); changed(); refreshLL(); }
 /** Latency readout on the top bar key and the quick toggle: what runs now vs what the convolution would cost. */
 function refreshLL() {
   const L = latencyInfo(S), ms = x => Math.round(x);
-  const txt = L.low ? (L.normalMs > 0 ? `0 ms（關閉卷積；原本 ${ms(L.normalMs)} ms）` : '0 ms') : (L.normalMs > 0 ? `${ms(L.normalMs)} ms - ${[L.firMs > 0 ? `FIR ${ms(L.firMs)} ms` : '', L.artMs > 0 ? `ART 濾波器 ${L.artLenMs} ms` : ''].filter(Boolean).join(', ')}` : '約 0 ms（沒有用到卷積）');
+  const txt = L.low ? (L.normalMs > 0 ? `0 ms（關閉卷積；原本 ${ms(L.normalMs)} ms）` : '0 ms') : (L.normalMs > 0 ? `${ms(L.normalMs)} ms - ${[L.firMs > 0 ? `FIR ${ms(L.firMs)} ms` : '', L.artMs > 0 ? `ABC 濾波器 ${L.artLenMs} ms` : ''].filter(Boolean).join(', ')}` : '約 0 ms（沒有用到卷積）');
   const k = $('#llKey');
   if (k) { k.classList.toggle('on', L.low); k.setAttribute('aria-pressed', L.low ? 'true' : 'false'); k.querySelector('small').textContent = L.low ? '0 ms' : L.normalMs > 0 ? `${ms(L.normalMs)} ms` : '≈0 ms'; k.title = tl(LL_TIP) + '\n' + tl('目前延遲') + ': ' + tl(txt); }
   const q = $('#qLow small'); if (q) q.textContent = txt;
@@ -61,7 +61,7 @@ const MODES = [
   { id: 'stereo', label: '立體聲', name: '立體聲', desc: '只用前方一對喇叭（可走另一台立體聲 DAC），只套用前方矯正，最純粹的雙聲道。' },
   { id: 'quadA', label: '四聲道 A', name: '四聲道 · 氛圍', desc: '後方喇叭比前方晚 10–20 ms、低 4–8 dB，增加空間感，聲像仍在前方。' },
   { id: 'quadB', label: '四聲道 B', name: '四聲道 · 低頻', desc: '後方喇叭只放分頻點以下的低頻，與前方同時到達，補強並抹平駐波。' },
-  { id: 'art', label: 'ART 低頻', name: 'ART 低頻主動校正', desc: '實驗功能：四顆喇叭一起抵消低頻駐波的殘響；前方播主聲音，後方只負責低頻。需要先在「量測 → ART 低頻」計算。' },
+  { id: 'art', label: 'ABC 低頻', name: '低頻主動抵消（ABC）', desc: '實驗功能：四顆喇叭一起抵消低頻駐波的殘響；前方播主聲音，後方只負責低頻。需要先在「量測 → ABC 低頻」計算。' },
   { id: 'measure', label: '量測路由', name: '量測路由', desc: 'REW 左聲道只送到目標喇叭，右聲道固定送 FL 當計時參考；矯正照常套用。' },
   { id: 'identify', label: '聲道識別', name: '聲道識別', desc: '左聲道只送到選定的喇叭，用粉紅噪音確認每個插孔接到哪裡。' },
 ];
@@ -465,7 +465,7 @@ function corrCurve(corr) {
 function buildRoom() {
   const p = $('#page-room'); p.innerHTML = '';
   const R = S.room;
-  const MODES2 = ['stereo', 'measure', 'identify'];   // what a 2.0 layout can use (2.1 / 2.2 add ART: the subwoofers are its helpers)
+  const MODES2 = ['stereo', 'measure', 'identify'];   // what a 2.0 layout can use (2.1 / 2.2 add ABC: the subwoofers are its helpers)
   const mkSel = () => selector({ options: (hasRear(S) ? MODES : MODES.filter(m => MODES2.includes(m.id) || (m.id === 'art' && layoutSubs(layoutOf(S)) > 0))).map(m => ({ id: m.id, label: m.label })), value: R.mode, size: 250, span: 220, onInput: v => setMode(v) });
   const sel = mkSel();
   ui.mkSel = mkSel; ui.selLayout = layoutOf(S);
@@ -593,7 +593,7 @@ function renderSampleRate() {
     box.append(h('div', { class: 'kv' }, h('span', {}, '預設輸出裝置'), h('b', { 'data-i18n-skip': '' }, `${d.name || ''}${d.iface ? ' (' + d.iface + ')' : ''}`), h('span', {}, 'Windows 混音格式'), h('b', { id: 'rateFmt' }, fmtFmt(d))),
       adv.kind === 'same' ? h('p', { class: 'hint', id: 'rateHint' }, `和 Spotify／YouTube Music 常見的 ${SOURCE_RATE / 1000} kHz 相同，不需要重新取樣。`)
         : h('div', { class: 'banner warn', id: 'rateHint' }, `混音格式是 ${+(d.rate / 1000).toFixed(1)} kHz，和 Spotify／YouTube Music 常見的 ${SOURCE_RATE / 1000} kHz 不同：Windows 會即時重新取樣每一首歌。想避免的話，把預設格式改成 ${SOURCE_RATE / 1000} kHz。`),
-      adv.convOk ? '' : h('p', { class: 'hint', id: 'rateNoConv' }, '這個取樣率沒有對應的卷積檔（控制台只產生 44.1／48／96／192 kHz）：FIR、ART 與卷積混響在這個格式下不會作用。'));
+      adv.convOk ? '' : h('p', { class: 'hint', id: 'rateNoConv' }, '這個取樣率沒有對應的卷積檔（控制台只產生 44.1／48／96／192 kHz）：FIR、ABC 與卷積混響在這個格式下不會作用。'));
   }
   box.append(h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center' },
     h('button', { class: 'btn', id: 'openSoundPanel', type: 'button', onclick: () => post('/api/open-sound-panel').then(() => toast('已開啟 Windows 聲音面板：選裝置 > 內容 > 進階 > 預設格式')).catch(e => toast('無法開啟聲音面板：' + (e.body?.detail || e.message), true)) }, '開啟 Windows 聲音面板'),
@@ -640,7 +640,7 @@ function buildMeasure() {
     panes[id] = h('div', { class: 'tabpane' });
     return b;
   };
-  const tAuto = mkTab('auto', '一鍵校正'); mkTab('fir', 'FIR 相位'); mkTab('art', 'ART 低頻'); mkTab('rew', 'REW 曲線'); mkTab('noise', '麥克風底噪'); mkTab('modes', '房間模態'); mkTab('refl', '早期反射'); mkTab('decay', '衰減'); mkTab('mic', '麥克風配對'); mkTab('diag', '房間診斷'); mkTab('stereo', '左右對稱');
+  const tAuto = mkTab('auto', '一鍵校正'); mkTab('fir', 'FIR 相位'); mkTab('art', 'ABC 低頻'); mkTab('rew', 'REW 曲線'); mkTab('noise', '麥克風底噪'); mkTab('modes', '房間模態'); mkTab('refl', '早期反射'); mkTab('decay', '衰減'); mkTab('mic', '麥克風配對'); mkTab('diag', '房間診斷'); mkTab('stereo', '左右對稱');
   buildMeasureWizard(panes.auto, panes.fir, ctx(), panes.art);
   const labRes = () => window.__fonoWizardResults?.() || {};
   panes.auto.append(targetPanel(ctx()));
@@ -1108,7 +1108,7 @@ const FEATURES = [
     { id: 'rew', name: 'REW 連動', sub: '讀取 REW 量測與濾波器' },
   { id: 'noise', name: '麥克風底噪', sub: '量測環境噪音與哼聲' },
   { id: 'modes', name: '房間模態計算', sub: '依房間尺寸算駐波' },
-  { id: 'art', name: 'ART 低頻主動校正（實驗）', sub: '四顆喇叭一起抵消低頻殘響', lab: true },
+  { id: 'art', name: '低頻主動抵消（ABC）（實驗）', sub: '四顆喇叭一起抵消低頻殘響', lab: true },
   { id: 'scan', name: '房間掃描匯入（實驗）', sub: '從手機 3D 掃描檔讀出房間長寬高', lab: true },
   { id: 'refl', name: '早期反射分析（實驗）', sub: '房間平面圖、鏡像反射點與吸音板位置，對照量測的反射峰', lab: true },
   { id: 'micpair', name: '麥克風配對（實驗）', sub: '兩支麥克風的差異曲線，或匯入 UMIK 校正檔', lab: true },
@@ -1208,7 +1208,7 @@ function layoutPanel() {
   const k = ui.layoutK = keys({ options: LAYOUT_OPTS, value: layoutOf(S), onInput: v => setLayout(v) });
   return h('div', { class: 'panel', 'data-pk': 'layout-sel', id: 'layoutPanel' }, h('div', { class: 'ph' }, h('span', { class: 'tag' }, 'K'), h('h2', {}, '喇叭配置'), h('span', { class: 'rule' })),
     k.el,
-    h('p', { class: 'hint' }, '只有耳機：收起「房間」「量測」頁；2.x：只用前方一對，後方聲道靜音，ART 停用；4.x：前後兩對，全部功能；.1／.2：加一或兩顆重低音（接多聲道卡的 LFE，第二顆預設接 C，可在「聲道對應」改），主喇叭高通、重低音低通，分頻點在「房間」頁調整。資料都會保留，隨時可以改回來。'));
+    h('p', { class: 'hint' }, '只有耳機：收起「房間」「量測」頁；2.x：只用前方一對，後方聲道靜音，ABC 停用；4.x：前後兩對，全部功能；.1／.2：加一或兩顆重低音（接多聲道卡的 LFE，第二顆預設接 C，可在「聲道對應」改），主喇叭高通、重低音低通，分頻點在「房間」頁調整。資料都會保留，隨時可以改回來。'));
 }
 function featuresPanel() {
   const f = S.ui.features;

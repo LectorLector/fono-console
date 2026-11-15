@@ -10,20 +10,20 @@ Goal: an open-source, free, install-and-go room correction and listening tool fo
 
 ### 1. Room correction compared with Dirac Live
 
-| Capability | Dirac Live (with ART) | Fono Console today | Next |
+| Capability | Dirac Live (with its active bass option) | Fono Console today | Next |
 |---|---|---|---|
-| Frequency-response correction | Mixed phase, multi-point measurement | ✅ Automatic peaking filters (cut-only), 1/3/5/9/15-position averaging, limited by the Schroeder frequency; editable seat weights for ART | Weighting inside the auto-EQ fit |
-| Phase / impulse-response correction | ✅ Mixed-phase FIR | ✅ Excess-phase FIR (measured or crossover model), identical latency at every sample rate; optional pre-ring limit in ART | Excess phase from multi-point averages |
+| Frequency-response correction | Mixed phase, multi-point measurement | ✅ Automatic peaking filters (cut-only), 1/3/5/9/15-position averaging, limited by the Schroeder frequency; editable seat weights for ABC | Weighting inside the auto-EQ fit |
+| Phase / impulse-response correction | ✅ Mixed-phase FIR | ✅ Excess-phase FIR (measured or crossover model), identical latency at every sample rate; optional pre-ring limit in ABC | Excess phase from multi-point averages |
 | Time and level alignment | ✅ | ✅ Arrival time, polarity, level; Quad A/B modes | — |
 | Target curve editing | ✅ Draggable | ✅ Drag nodes; presets flat / room curve / warm / bright; auto-EQ follows the target | Harman / B&K presets; per-band weighting of the correction range |
 | Correction range setting | ✅ | ⚠️ Decided automatically | Adjustable upper and lower limits |
 | Microphone calibration file | ✅ | ✅ Import UMIK-style `.txt` files (Lab) | Apply automatically by serial number |
 | Multi-microphone / multi-point simultaneous capture | — | ⚠️ Relative mic pairing (Lab): two mics at one point measure the same speaker and store a difference curve | Record two microphones at once from a stereo input |
 | Multi-speaker bass cooperation (Bass Control) | Paid option | ⚠️ Subwoofer layouts 2.1 / 2.2 / 4.1 / 4.2 with LR4 bass management and measured sub delay/polarity alignment (manual gain) | Automatic sub level matching; fill bass holes with the rear speakers |
-| Active cancellation of modal decay (ART) | Paid option, MIMO FIR over all speakers | ✅ Experimental: 9/15-point guided measurement, any helper set (rear pair or subs), least-squares FIR with automatic regularisation, headroom protection, optional pre-ring limit, verification loop (measured vs predicted); simulated 40–63 Hz decay shortened by about 25–50% | Real-room validation data; combining Quad ambience with ART |
-| Before/after report | ✅ | ✅ Frequency response, decay (EDT/T20/T30) and waterfall, ART prediction and verification, ranked room-diagnosis report (HTML export) | One-page before/after export |
+| Active cancellation of modal decay (ABC) | Paid option, MIMO FIR over all speakers | ✅ Experimental: 9/15-point guided measurement, any helper set (rear pair or subs), least-squares FIR with automatic regularisation, headroom protection, optional pre-ring limit, verification loop (measured vs predicted); simulated 40–63 Hz decay shortened by about 25–50% | Real-room validation data; combining Quad ambience with ABC |
+| Before/after report | ✅ | ✅ Frequency response, decay (EDT/T20/T30) and waterfall, ABC prediction and verification, ranked room-diagnosis report (HTML export) | One-page before/after export |
 
-**Currently about 70% (including experimental ART, target curve and decay analysis); finishing the "Next" column brings it to roughly 80–85%** (ART-level active cancellation not counted).
+**Currently about 70% (including experimental ABC, target curve and decay analysis); finishing the "Next" column brings it to roughly 80–85%** (commercial-grade active cancellation not counted).
 
 ### 2. Measurement
 
@@ -35,7 +35,7 @@ Goal: an open-source, free, install-and-go room correction and listening tool fo
 - [x] Room diagnosis: ranked plain-language findings with severity and actions, exportable HTML report
 - [x] Seat heatmap: predicted 30-120 Hz unevenness on the floor plan, best area outlined, live while dragging
 - [x] Subwoofer alignment: measured sub delay and polarity relative to the mains
-- [x] ART verification loop: re-measure with ART on, measured vs predicted decay, honest verdict
+- [x] ABC verification loop: re-measure with ABC on, measured vs predicted decay, honest verdict
 - [x] No-signal guard: if no sound is recorded, stop and explain why
 - [ ] Harmonic distortion: separate the 2nd and 3rd harmonics ahead of the impulse response using Farina's log-sweep method
 - [ ] Measurement library: save, name, compare, export in a format REW can read
@@ -78,7 +78,7 @@ Goal: an open-source, free, install-and-go room correction and listening tool fo
 - [ ] Contribution guide, issue templates, a format for sharing measurement data
 - [ ] Let the AutoEq and REW communities know it exists: introduce it with real measurements on Head-Fi, ASR and AVS
 
-*Summary:* Fono Console aims to reach roughly 80% of a commercial room-correction suite on Windows, for free. Done: auto EQ (cuts only, multi-position), excess-phase FIR, subwoofer layouts with alignment, room diagnosis and seat heatmap, ART verification, time and level alignment, target-curve editor, mic calibration files, decay plots and RT60, look system, player styles, widgets and custom pages, speaker-layout onboarding. Also done: low-latency mode, filter export and sample-rate alignment. Next: automatic sub level matching. Research: ART-style active modal decay cancellation. Planned: binaural headphone measurement and virtual speakers (Impulcifer method), and UI work.
+*Summary:* Fono Console aims to reach roughly 80% of a commercial room-correction suite on Windows, for free. Done: auto EQ (cuts only, multi-position), excess-phase FIR, subwoofer layouts with alignment, room diagnosis and seat heatmap, ABC verification, time and level alignment, target-curve editor, mic calibration files, decay plots and RT60, look system, player styles, widgets and custom pages, speaker-layout onboarding. Also done: low-latency mode, filter export and sample-rate alignment. Next: automatic sub level matching. Research: Active Bass Cancellation (ABC) of modal decay. Planned: binaural headphone measurement and virtual speakers (Impulcifer method), and UI work.
 
 ---
 
@@ -90,20 +90,20 @@ Goal: an open-source, free, install-and-go room correction and listening tool fo
 
 ### 1. 房間校正：與 Dirac Live 的對照
 
-| 能力 | Dirac Live（含 ART） | Fono Console 目前 | 下一步 |
+| 能力 | Dirac Live（含主動低頻選項） | Fono Console 目前 | 下一步 |
 |---|---|---|---|
-| 頻率響應校正 | 混合相位，多點量測 | ✅ 自動峰值濾波（只削峰），1／3／5／9／15 點平均，上限依施羅德頻率；ART 可編輯座位權重 | 自動 EQ 擬合也加入權重 |
-| 相位／脈衝響應校正 | ✅ 混合相位 FIR | ✅ 超額相位 FIR（量測或分頻模型），各取樣率延遲一致；ART 可選預振鈴限制 | 多點平均的超額相位 |
+| 頻率響應校正 | 混合相位，多點量測 | ✅ 自動峰值濾波（只削峰），1／3／5／9／15 點平均，上限依施羅德頻率；ABC 可編輯座位權重 | 自動 EQ 擬合也加入權重 |
+| 相位／脈衝響應校正 | ✅ 混合相位 FIR | ✅ 超額相位 FIR（量測或分頻模型），各取樣率延遲一致；ABC 可選預振鈴限制 | 多點平均的超額相位 |
 | 時間與音量對齊 | ✅ | ✅ 抵達時間、極性、音量；四聲道 A／B 模式 | — |
 | 目標曲線編輯 | ✅ 可拖曳 | ✅ 拖曳節點，預設：平直／房間曲線／暖／亮；自動 EQ 追著目標走 | Harman／B&K 預設；修正範圍分頻段權重 |
 | 修正範圍設定 | ✅ | ⚠️ 自動決定 | 上下限可調 |
 | 麥克風校正檔 | ✅ | ✅ 匯入 UMIK 類 `.txt` 校正檔（實驗室） | 依序號自動套用 |
 | 多麥克風／多點同時錄 | — | ⚠️ 麥克風相對配對（實驗室）：兩支麥克風同點量同一顆喇叭，存差異曲線 | 立體聲輸入同時錄兩支麥克風 |
 | 低頻多音箱協同（Bass Control） | 付費選項 | ⚠️ 重低音配置 2.1／2.2／4.1／4.2，LR4 低音管理與實測的重低音延遲／極性對齊（增益手動） | 重低音音量自動比對；用後方喇叭補低頻空洞 |
-| 主動抵消駐波衰減（ART） | 付費選項，所有喇叭一起做 MIMO FIR | ✅ 實驗版：9／15 點引導量測、任意協助喇叭組合（後方一對或重低音）、自動正則化的最小平方 FIR、喇叭保護、可選預振鈴限制、驗證迴圈（實測對預測）；模擬 40–63 Hz 殘響縮短約 25–50% | 真實房間驗證資料；四聲道氛圍與 ART 並用 |
-| 校正前後報告 | ✅ | ✅ 頻響曲線、衰減（EDT／T20／T30）與瀑布圖、ART 預估與驗證、依嚴重程度排序的房間診斷報告（可匯出 HTML） | 前後對照一頁匯出 |
+| 主動抵消駐波衰減（ABC） | 付費選項，所有喇叭一起做 MIMO FIR | ✅ 實驗版：9／15 點引導量測、任意協助喇叭組合（後方一對或重低音）、自動正則化的最小平方 FIR、喇叭保護、可選預振鈴限制、驗證迴圈（實測對預測）；模擬 40–63 Hz 殘響縮短約 25–50% | 真實房間驗證資料；四聲道氛圍與 ABC 並用 |
+| 校正前後報告 | ✅ | ✅ 頻響曲線、衰減（EDT／T20／T30）與瀑布圖、ABC 預估與驗證、依嚴重程度排序的房間診斷報告（可匯出 HTML） | 前後對照一頁匯出 |
 
-**目前估計約 70%（含 ART 實驗版、目標曲線、衰減分析）；上表「下一步」做完約 80–85%**（ART 等級的主動抵消不算在內）。
+**目前估計約 70%（含 ABC 實驗版、目標曲線、衰減分析）；上表「下一步」做完約 80–85%**（商用等級的主動抵消不算在內）。
 
 ### 2. 量測
 
@@ -115,7 +115,7 @@ Goal: an open-source, free, install-and-go room correction and listening tool fo
 - [x] 房間診斷：依嚴重程度排序的白話問題清單與建議，可匯出 HTML 報告
 - [x] 座位熱圖：平面圖上預測 30–120 Hz 起伏，圈出最佳區域，拖曳時即時更新
 - [x] 重低音對齊：用實測算出重低音相對主喇叭的延遲與極性
-- [x] ART 驗證迴圈：開著 ART 重量、實測對預測的殘響、誠實的結論
+- [x] ABC 驗證迴圈：開著 ABC 重量、實測對預測的殘響、誠實的結論
 - [x] 無訊號防呆：量不到聲音就停下並說明原因
 - [ ] 諧波失真：用對數掃頻的 Farina 方法，從脈衝響應前方分離出 2、3 次諧波
 - [ ] 量測紀錄庫：存檔、命名、比較、匯出 REW 可讀的格式

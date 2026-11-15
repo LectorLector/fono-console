@@ -207,7 +207,7 @@ function ruleDecay(c) {
   const hz = w.fc >= 1000 ? w.fc / 1000 + ' kHz' : w.fc + ' Hz';
   return item('decay', s, s === 'ok' ? '各頻段的殘響時間均勻' : `${hz} 的殘響比其他頻段長 ${ratio.toFixed(1)} 倍`,
     `${hz} 的 T30 是 ${w.t.toFixed(2)} s，各頻段的中位數是 ${m0.toFixed(2)} s。`,
-    s === 'ok' ? '' : w.fc <= 250 ? '低頻殘響拖長：在房間轉角放低頻吸音（厚吸音棉、低頻陷阱），或用 ART 低頻主動校正。' : '中高頻殘響偏長：加地毯、厚窗簾或牆面吸音板。', { rows: rows.map(r => ({ fc: r.fc, t: r2(r.t) })), median: r2(m0), ratio: r2(ratio), score: ratio });
+    s === 'ok' ? '' : w.fc <= 250 ? '低頻殘響拖長：在房間轉角放低頻吸音（厚吸音棉、低頻陷阱），或用低頻主動抵消（ABC）。' : '中高頻殘響偏長：加地毯、厚窗簾或牆面吸音板。', { rows: rows.map(r => ({ fc: r.fc, t: r2(r.t) })), median: r2(m0), ratio: r2(ratio), score: ratio });
 }
 function ruleLimits(c, maxFilters = 8, maxCut = -15) {
   const rows = Object.entries(c).filter(([, m]) => m.eq).map(([ch, m]) => {

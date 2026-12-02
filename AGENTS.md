@@ -8,6 +8,7 @@ Project: Fono Console — Windows audio console on Equalizer APO. Go server (`ma
 - Equalizer APO config text must stay ASCII only.
 - Experimental features go behind a `lab: true` entry in `FEATURES` (web/js/app.js), default off.
 - Work on a git branch per task; one task = one pull request. Don't touch files outside the task.
+- Research before building: for any new work (feature, experiment, script, rule), first look for existing research, literature, libraries in use, and code already in this repo; reuse what fits, and only design or test from scratch the parts nothing covers. List the sources you relied on in the plan or PR description, or write "searched, none found".
 
 ## Where tasks come from
 `docs/plans/*.md` — each file lists numbered tasks with the files to edit and the checks to run. Do one task, run its checks, report pass/fail in the PR description.

@@ -1717,3 +1717,16 @@ label.field > span, .field > span { font-weight: 600; }
 }
 .wiz-grid .banner { margin: 0; }
 .wiz-steps { margin-top: 14px; }
+
+/* one-click calibration result: graph legend and the L/R check table (2.14.3) */
+.graph-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin: 10px 2px 0; font-size: 13px; color: var(--ink-2); }
+.graph-legend .lg-it { display: inline-flex; align-items: center; gap: 7px; }
+.graph-legend .lg-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+.graph-legend .lg-sw { display: inline-block; width: 26px; height: 0; }
+.graph-legend .lg-sep { width: 1px; height: 14px; background: var(--line); }
+.graph-legend .lg-note { flex-basis: 100%; margin: 4px 0 0; }
+.lr-box { margin-top: 16px; }
+.lr-box .banner { margin: 0 0 12px; }
+.lr-box .feat-h { margin: 0 0 6px; }
+.lr-table td:first-child { white-space: nowrap; }
+.lr-box .lr-note { margin-top: 6px; }

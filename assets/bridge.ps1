@@ -95,6 +95,23 @@ namespace Fono {
       return r == 0;
     }
   }
+  // Was an HKLM key written after Windows started? Device Selector writes a device's FxProperties when Equalizer APO is added;
+  // the audio engine only loads it after a restart, so "written since boot" = installed but not active yet.
+  public static class Reg {
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] static extern int RegOpenKeyEx(UIntPtr hKey, string sub, int opt, int sam, out UIntPtr res);
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] static extern int RegQueryInfoKey(UIntPtr hKey, IntPtr cls, IntPtr clsLen, IntPtr res, IntPtr subKeys, IntPtr maxSub, IntPtr maxCls, IntPtr vals, IntPtr maxValName, IntPtr maxVal, IntPtr sec, out long ft);
+    [DllImport("advapi32.dll")] static extern int RegCloseKey(UIntPtr hKey);
+    [DllImport("kernel32.dll")] static extern ulong GetTickCount64();
+    public static bool ChangedSinceBoot(string sub) {
+      UIntPtr h;
+      if (RegOpenKeyEx(new UIntPtr(0x80000002u), sub, 0, 0x20019 | 0x0100, out h) != 0) return false;
+      long ft; int r = RegQueryInfoKey(h, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, out ft);
+      RegCloseKey(h);
+      if (r != 0) return false;
+      DateTime boot = DateTime.UtcNow.AddMilliseconds(-(double)GetTickCount64());
+      return DateTime.FromFileTimeUtc(ft) > boot.AddMinutes(2);
+    }
+  }
 }
 "@
 $script:audioOk = $false
@@ -232,12 +249,15 @@ function Poll-Devices([bool]$force) {
         if ($b -is [byte[]] -and $b.Length -ge 24) { $ch = [int][BitConverter]::ToUInt16($b, 10); $rate = [int][BitConverter]::ToUInt32($b, 12); $bits = [int][BitConverter]::ToUInt16($b, 22) }
         if ($rate -lt 8000 -or $rate -gt 768000) { $rate = 0; $bits = 0; $ch = 0 }
       } catch {}
-      $list += @{ guid = "$($k.PSChildName)"; name = "$desc"; iface = "$ifn"; eapo = $hasEapo; rate = $rate; bits = $bits; ch = $ch; inp = [bool]$capIf["$ifn"] }
+      # pend: Equalizer APO was added to this device after Windows started, so it is not active until a restart
+      $pend = $false
+      if ($hasEapo -and $script:audioOk) { try { $pend = [Fono.Reg]::ChangedSinceBoot("SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render\$($k.PSChildName)\FxProperties") } catch {} }
+      $list += @{ guid = "$($k.PSChildName)"; name = "$desc"; iface = "$ifn"; eapo = $hasEapo; pend = [bool]$pend; rate = $rate; bits = $bits; ch = $ch; inp = [bool]$capIf["$ifn"] }
     } catch {}
   }
   $def = ''
   if ($script:audioOk) { try { $def = ([Fono.Audio]::DefaultId()) -replace '^\{0\.0\.0\.00000000\}\.', '' } catch {} }
-  $sig = (($list | ForEach-Object { $_.guid + ':' + $_.rate + ':' + $_.bits + ':' + $_.ch }) -join ',') + '|' + $def
+  $sig = (($list | ForEach-Object { $_.guid + ':' + $_.rate + ':' + $_.bits + ':' + $_.ch + ':' + $_.pend }) -join ',') + '|' + $def
   if ($force -or $sig -ne $script:devSig) {
     $script:devSig = $sig
     Emit @{ t = 'devices'; list = $list; def = $def }

@@ -607,13 +607,14 @@ function renderDevices() {
   const two = layoutOf(S) === '2.0';
   const rows = two ? [['spark', '喇叭用的 DAC／音效卡'], ['cm', '多聲道音效卡（2.0 用不到，可留空）']] : [['cm', '多聲道音效卡'], ['spark', '立體聲 DAC']];
   for (const [key, title] of rows) {
-    const s = h('select', {}, h('option', { value: '' }, '— 未指定 —'), ...RT.devices.map(d => h('option', { value: d.guid, selected: S.dev[key] === d.guid ? '' : null }, label(d) + (d.guid === RT.defDev ? '  ★預設' : '') + (d.inp ? '　· 也能錄音（若是麥克風的耳機孔，別選）' : '') + (d.eapo === false ? '　⚠ 未裝 EQ APO' : ''))));
+    const s = h('select', {}, h('option', { value: '' }, '— 未指定 —'), ...RT.devices.map(d => h('option', { value: d.guid, selected: S.dev[key] === d.guid ? '' : null }, label(d) + (d.guid === RT.defDev ? '  ★預設' : '') + (d.inp ? '　· 也能錄音（若是麥克風的耳機孔，別選）' : '') + (d.eapo === false ? '　⚠ 未裝 EQ APO' : d.pend ? '　⚠ EQ APO 重新開機後才生效' : ''))));
     if (S.dev[key] && !RT.devices.some(d => d.guid === S.dev[key])) s.append(h('option', { value: S.dev[key], selected: '' }, '（目前未連接）' + S.dev[key]));
     s.onchange = () => { S.dev[key] = s.value; changed(); renderDevices(); };
     const b = h('button', { class: 'btn', onclick: () => { if (S.dev[key]) post('/api/media', { c: 'setdef', id: S.dev[key] }); } }, '設為預設');
     if (S.dev[key] && S.dev[key] === RT.defDev) b.disabled = true;
     box.append(h('div', { class: 'dev-row' }, h('b', {}, title), s, b));
     const cur = RT.devices.find(d => d.guid === S.dev[key]);
+    if (cur && cur.pend) box.append(h('div', { class: 'banner warn dev-eapo', id: 'devPend' }, h('span', {}, `Equalizer APO 已經裝到「${label(cur)}」，但要重新開機才會生效：在那之前，音效、房間矯正和量測的左右切換都不會作用。`)))
     if (cur && cur.eapo === false) box.append(h('div', { class: 'banner warn dev-eapo' }, h('span', {}, `Equalizer APO 沒有裝在「${label(cur)}」上：音效與房間矯正對它不會生效。按右邊的按鈕，在 Device Selector 勾選它，按 OK 後重新開機。`),
       h('button', { class: 'btn', type: 'button', onclick: () => post('/api/eapo/selector').then(() => toast('在 Device Selector 勾選裝置後按 OK，再重新開機')).catch(e => toast(e.body?.detail || e.message, true)) }, '開啟 Device Selector')));
   }

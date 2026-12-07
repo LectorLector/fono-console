@@ -17,6 +17,7 @@ import { analyse } from './lab.js';
 import { t, isEn } from './i18n.js';
 import { matchLR, bandTimeDiff, geometry, phantomCheck } from './stereo.js';
 import { excessPhaseFromIR } from './fir.js';
+import { polarityOf } from './lrcheck.js';
 
 /** Thresholds, exported so the tests (and the docs) quote the same numbers. */
 export const TH = {
@@ -84,10 +85,13 @@ function ruleArrival(c) {
 function rulePolarity(c) {
   const chs = Object.keys(c).filter(k => fin(c[k].polarity));
   if (!chs.length) return null;
-  const bad = chs.filter(k => c[k].polarity < 0);
+  // polarity: +1 / -1 from a confident reading (lrcheck.js polarityOf), 0 = can't tell from this measurement (not a fault)
+  const bad = chs.filter(k => c[k].polarity < 0), unk = chs.filter(k => c[k].polarity === 0);
+  if (!bad.length && unk.length) return item('polarity', 'ok', `${unk.join('、')} 極性無法從量測判定`,
+    '直達聲的低頻波形正負都有、沒有一邊明顯較大（反射太強或訊噪比不夠），所以不能判斷接線；這不代表接反。', '', { bad, unknown: unk, score: 0 });
   return item('polarity', bad.length ? 'high' : 'ok', bad.length ? `${bad.join('、')} 極性反相` : '所有喇叭極性正確',
-    bad.length ? '反相的喇叭會和其他喇叭互相抵消，低頻變薄、聲像空洞。' : '主脈衝方向一致，沒有接反。',
-    bad.length ? `在${bad.join('、')}勾選「反相」，或檢查喇叭線正負極有沒有接反。` : '', { bad, score: bad.length * 100 });
+    bad.length ? '反相的喇叭會和其他喇叭互相抵消，低頻變薄、聲像空洞。' : '直達聲的低頻波形方向一致，沒有接反。',
+    bad.length ? `檢查${bad.join('、')}的喇叭線紅黑有沒有接反；確定沒接反再勾選「反相」。` : '', { bad, score: bad.length * 100 });
 }
 /** Strongest low-frequency peak and dip (30-200 Hz, vs the 200-1500 Hz level), with the nearest room mode and what it does at the ear. */
 function modeScan(c, P, dims) {
@@ -286,7 +290,7 @@ export function inputFromResults(res, S, P, { eq = true } = {}) {
     const sf = meanSnrCurve(list), reps = list.map(x => x.rep?.maxStd).filter(fin);
     const o = {
       snrF: sf || undefined, rep: reps.length ? Math.max(...reps) : undefined,
-      arrival: m.arrivalMs, polarity: m.polarity ?? Math.sign(m.ir[pk] || 1), snr: list.some(x => fin(x.snrDb)) ? Math.min(...list.map(x => x.snrDb).filter(fin)) : undefined,
+      arrival: m.arrivalMs, polarity: polarityOf(Number.isFinite(m.irPeak) ? m : { ...m, irPeak: pk }).sign, snr: list.some(x => fin(x.snrDb)) ? Math.min(...list.map(x => x.snrDb).filter(fin)) : undefined,
       peakDb: list.some(x => fin(x.peakDb)) ? Math.max(...list.map(x => x.peakDb).filter(fin)) : undefined,
       level: bandLevel(smooth(curve, 6), 500, 2000), curve, refl: analyse(m).rows, decay: dec,
     };

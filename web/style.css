@@ -1730,3 +1730,8 @@ label.field > span, .field > span { font-weight: 600; }
 .lr-box .feat-h { margin: 0 0 6px; }
 .lr-table td:first-child { white-space: nowrap; }
 .lr-box .lr-note { margin-top: 6px; }
+
+/* one-click calibration result: room noise and SNR (2.14.4) */
+.noise-box { margin-top: 16px; }
+.noise-box .feat-h { margin: 0 0 6px; }
+.noise-box .noise-sum { margin: 0 0 4px; }

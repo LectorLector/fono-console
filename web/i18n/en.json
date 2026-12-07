@@ -1,5 +1,15 @@
 {
 "strings": {
+ "夠安靜": "quiet enough",
+ "有點吵": "a bit noisy",
+ "太吵": "too noisy",
+ "環境底噪與訊噪比": "Room noise and signal-to-noise",
+ "這次沒有量環境噪音（量測前檢查被略過或關閉），所以沒有各頻段的訊噪比。要量的話：在「準備」的「進階設定」打開「量測前檢查環境噪音與音量」，量測開始時不要按「略過檢查」。麥克風本身的底噪可以在「麥克風底噪」分頁單獨量。": "The room noise was not recorded this time (the pre-checks were skipped or turned off), so there is no signal-to-noise per frequency. To get it, turn on \"Check room noise and level before measuring\" under Advanced settings in Prepare, and don't press \"Skip checks\" when the run starts. The microphone's own noise floor can be measured on its own in the \"Mic noise floor\" tab.",
+ "量測前環境噪音 {} dBFS": "Room noise before the sweeps: {} dBFS",
+ "，比掃頻小 {} dB：": ", {} dB below the sweep: ",
+ "矯正範圍內訊噪比最低：": "Lowest signal-to-noise in the correction range: ",
+ "{} {} dB（{} Hz）": "{} {} dB ({} Hz)",
+ "訊噪比＝掃頻比環境噪音大多少（每個頻率）。灰色橫線是 15 dB：低於它的頻段被噪音蓋住，自動 EQ 不會在那裡放濾波器。低頻通常最吵（冷氣、風扇、電腦）；關掉它們再量，線會整條往上。麥克風本身的底噪可以在「麥克風底噪」分頁單獨量。": "Signal-to-noise = how much louder the sweep is than the room noise, per frequency. The grey line is 15 dB: bands below it are buried in noise and the auto EQ puts no filter there. The bass is usually the noisiest (air conditioning, fans, the computer); switch them off and the lines move up. The microphone's own noise floor can be measured on its own in the \"Mic noise floor\" tab.",
  "{}／{}": "{}/{}",
  "{} 大 {} dB · {}": "{} louder by {} dB · {}",
  "一樣大聲 · {}": "Equally loud · {}",

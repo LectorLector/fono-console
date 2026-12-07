@@ -375,6 +375,7 @@ async function preChecks(chans) {
     W.noiseRun = { noise, sr, rmsDb, when: new Date().toISOString() };
     S.meas.ambient = noiseSummary(noise, rmsDb); C.saveState();
     const v = ambientVerdict({ noiseRmsDb: rmsDb, sweepRmsDb: expectedPeak - 3 });
+    W.noiseRun.verdict = v;
     wpush(`環境噪音：${rmsDb.toFixed(0)} dBFS（相對預期掃頻 ${v.margin.toFixed(0)} dB）${v.level === 'ok' ? '，夠安靜。' : '，偏吵！'}`);
     if (v.level !== 'ok') {
       wpush('建議：關掉冷氣、風扇和電腦風扇，關窗，量測時不要說話或走動；噪音大的頻段（通常是低頻）會自動不做 EQ。');
@@ -491,6 +492,7 @@ function compute() {
     out.gains[k] = Math.round((refL - c.level + rearOffset) * 2) / 2;
   }
   out.fmax = fmax;
+  out.noise = W.noiseRun ? { rmsDb: W.noiseRun.rmsDb, margin: W.noiseRun.verdict?.margin, level: W.noiseRun.verdict?.level } : null;
   out.pairs = lrPairs(out.chans);
   out.routeWarn = (W.results.FL?.length && flArrivalOff(out.chans.FL?.arrival)) ? 'fl' : out.pairs.some(p => p.same) ? 'same' : '';
   W.calc = out;
@@ -535,6 +537,22 @@ function pairBox(r) {
     rows.length ? h('h3', { class: 'feat-h' }, '左右檢查') : '',
     rows.length ? h('table', { class: 'modes-table lr-table' }, h('tr', {}, ...['喇叭', '音量差（500–2000 Hz）', '到達時間差', '極性'].map(t => h('th', {}, t))), ...rows) : '',
     rows.length ? h('p', { class: 'hint lr-note' }, '音量差 0.75 dB 以內聽不出來，「套用音量」會把大聲的那邊調低。到達時間都是相對 FL 發出的計時短嗶聲，所以 FL 一定是 0，要看的是兩顆的差；「套用延遲」會讓早到的那顆等一下。極性是比較兩顆直達聲的低頻波形（同型號喇叭應該一模一樣）；「無法判定」代表反射太強或訊噪比不夠，不代表接反。') : '');
+}
+
+/** Room noise of this run (recorded before the sweeps) and the per-frequency signal-to-noise ratio of every speaker. */
+function noiseBox(r) {
+  const n = r.noise, withSnr = Object.entries(r.chans).filter(([, c]) => c.snrF);
+  const LV = { ok: ['夠安靜', ''], warn: ['有點吵', 'var(--warn)'], bad: ['太吵', 'var(--bad)'] };
+  const head = h('h3', { class: 'feat-h' }, '環境底噪與訊噪比');
+  if (!n) return h('div', { class: 'noise-box', id: 'noiseBox' }, head,
+    h('p', { class: 'hint' }, '這次沒有量環境噪音（量測前檢查被略過或關閉），所以沒有各頻段的訊噪比。要量的話：在「準備」的「進階設定」打開「量測前檢查環境噪音與音量」，量測開始時不要按「略過檢查」。麥克風本身的底噪可以在「麥克風底噪」分頁單獨量。'));
+  const [word, color] = LV[n.level] || ['', ''];
+  const worst = withSnr.map(([k, c]) => { let lo = Infinity, at = 0; c.snrF.f.forEach((f, i) => { if (f >= 20 && f <= r.fmax && c.snrF.snr[i] < lo) { lo = c.snrF.snr[i]; at = f; } }); return { k, lo, at }; }).filter(x => Number.isFinite(x.lo));
+  return h('div', { class: 'noise-box', id: 'noiseBox' }, head,
+    h('p', { class: 'noise-sum' }, `量測前環境噪音 ${n.rmsDb.toFixed(0)} dBFS`, Number.isFinite(n.margin) ? `，比掃頻小 ${n.margin.toFixed(0)} dB：` : '：', h('b', { style: color ? `color:${color}` : '' }, word)),
+    worst.length ? h('p', { class: 'hint', style: 'margin-top:0' }, '矯正範圍內訊噪比最低：' + worst.map(x => `${x.k} ${Math.round(x.lo)} dB（${Math.round(x.at)} Hz）`).join('、') + '。') : '',
+    withSnr.length ? h('canvas', { class: 'graph', id: 'snrGraph', style: 'height:180px' }) : '',
+    h('p', { class: 'hint' }, '訊噪比＝掃頻比環境噪音大多少（每個頻率）。灰色橫線是 15 dB：低於它的頻段被噪音蓋住，自動 EQ 不會在那裡放濾波器。低頻通常最吵（冷氣、風扇、電腦）；關掉它們再量，線會整條往上。麥克風本身的底噪可以在「麥克風底噪」分頁單獨量。'));
 }
 
 /** Legend for the result graph: one solid (measured) and one dashed (predicted after the EQ) line per speaker. */
@@ -741,11 +759,19 @@ function render(msg, waiting, opt = {}) {
       h('table', { class: 'modes-table', style: 'margin-top:12px' },
         h('tr', {}, ...['聲道', '濾波器', '駐波誤差', '到達（相對 FL）', '建議延遲', '建議增益', '極性', '訊噪比', '重複性'].map(t => h('th', {}, t))), ...rows),
       noisyHint(r),
+      noiseBox(r),
       subBox || '',
       h('p', { class: 'hint' }, `矯正範圍 ${Math.round(r.fLowAll || 20)}–${r.fmax} Hz（依房間尺寸算出的施羅德頻率）。只削峰不補凹陷；延遲依目前模式（${C.S.room.mode === 'quadB' ? 'B 同時到達' : 'A 後方晚 15 ms'}）計算。`),
       h('div', { class: 'wiz-actions' }, tg('eq', '套用 EQ'), tg('delay', '套用延遲'), tg('gain', '套用音量'), tg('pol', '自動反相（建議先檢查接線）'), sa ? tg('sub', '套用重低音對齊') : null,
         h('button', { class: 'btn primary big', onclick: async () => { await applyResults(sel); W.step = 'applied'; render(); } }, '套用'),
         h('button', { class: 'btn', onclick: () => { W.step = 'setup'; render(); } }, '重新量測')));
+    requestAnimationFrame(() => {
+      const c = $('#snrGraph'); if (!c) return;
+      const ch = Object.entries(r.chans).filter(([, x]) => x.snrF), all = ch.flatMap(([, x]) => x.snrF.snr.filter((v, i) => x.snrF.f[i] >= 20 && x.snrF.f[i] <= 1000 && Number.isFinite(v)));
+      const hi = Math.max(40, Math.ceil(Math.max(...all, 20) / 10) * 10);
+      drawGraph(c, { fmin: 20, fmax: 1000, dmin: 0, dmax: hi, dstep: 10,
+        curves: [{ f: [20, 1000], db: [15, 15], color: css('--ink-3'), width: 1.2, dash: [4, 4] }, ...ch.map(([k, x]) => ({ f: x.snrF.f, db: x.snrF.snr, color: COLORS[k], width: 1.8 }))] });
+    });
     if (sa) requestAnimationFrame(() => {
       const c = $('#subGraph'); if (!c) return;
       const all = [...sa.before.db, ...sa.after.db], hi = Math.ceil(Math.max(...all) / 5) * 5;

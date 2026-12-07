@@ -104,3 +104,46 @@ export function sameSpeaker(ca, cb, arrA = 0, arrB = 0) {
  * Anything else means the sweep or the beep came out of another speaker (the routing did not take effect). Returns true when suspicious.
  */
 export const flArrivalOff = arrFL => Number.isFinite(arrFL) && Math.abs(arrFL) > 0.1;
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Distance and level of a pair, analysed together.
+// The measurement only knows arrival DIFFERENCES: the timing chirp and the sweep both travel through the air, so the system
+// latency and the absolute mic distance cancel out. A difference of dt ms = dt * 34.3 cm of path. Below DELAY_MIN_MS (about
+// 3.4 cm, a few samples at 48 kHz, less than a head movement) a delay is not worth applying.
+// A farther speaker is also quieter at the mic: point source, 20*log10((d + dd) / d). With the mic close to the speakers this
+// part is large (3 cm at 50 cm = 0.5 dB), at 2 m it is small. What it does not explain is the speaker / placement itself.
+export const SOUND_CM_PER_MS = 34.3;
+export const DELAY_MIN_MS = 0.1;
+
+/** Expected level change (dB, at the mic) of a speaker dCm farther than the other one, the nearer one at micM metres. */
+export function distanceDb(dCm, micM) {
+  if (!Number.isFinite(dCm) || !(micM > 0)) return 0;
+  const d = micM * 100;
+  return -20 * Math.log10((d + Math.abs(dCm)) / d) * Math.sign(dCm);
+}
+
+/**
+ * One pair, a then b. levelA / levelB: 500-2000 Hz level (dB) at the mic; dtMs: arrival of b minus arrival of a; micM: mic distance.
+ * Returns {cm: b farther by (negative = nearer), delay: needs a delay?, diff: measured b-a dB, distDb: what the distance explains,
+ *          spkDb: the rest (speaker / placement), gain: needs a level correction?, cause: 'none' | 'distance' | 'speaker' | 'both'}.
+ */
+export function pairAnalysis({ levelA, levelB, dtMs, micM = 1 }) {
+  const cm = Number.isFinite(dtMs) ? dtMs * SOUND_CM_PER_MS : NaN;
+  const delay = Number.isFinite(dtMs) && Math.abs(dtMs) >= DELAY_MIN_MS;
+  const diff = Number.isFinite(levelA) && Number.isFinite(levelB) ? levelB - levelA : NaN;
+  const distDb = delay ? distanceDb(cm, micM) : 0;
+  const spkDb = Number.isFinite(diff) ? diff - distDb : NaN;
+  const gain = Number.isFinite(diff) && Math.abs(diff) >= BAL[0];
+  const dBig = Math.abs(distDb) >= BAL[0] / 2, sBig = Math.abs(spkDb) >= BAL[0];
+  const cause = !gain && !delay ? 'none' : dBig && sBig ? 'both' : dBig || (delay && !sBig) ? 'distance' : 'speaker';
+  return { cm, delay, diff, distDb, spkDb, gain, cause };
+}
+
+/** Arrival times of the pairs with a difference below DELAY_MIN_MS set to their mean (so no delay is suggested for them). */
+export function snapArrivals(t, pairs = [['FL', 'FR'], ['SL', 'SR']]) {
+  const out = { ...t };
+  for (const [a, b] of pairs) {
+    if (Number.isFinite(out[a]) && Number.isFinite(out[b]) && Math.abs(out[a] - out[b]) < DELAY_MIN_MS) out[a] = out[b] = (out[a] + out[b]) / 2;
+  }
+  return out;
+}

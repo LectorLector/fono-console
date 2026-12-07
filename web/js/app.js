@@ -143,7 +143,7 @@ function refreshStatus() {
   const m = modeInfo(S.room.mode);
   $('#topMode').innerHTML = '';
   $('#topMode').append(h('span', { class: 'tm-k' }, 'MODE'), h('span', { class: 'tm-v' }, m.name),
-    h('span', { class: 'tm-d' }, `${S.fx.on ? '音效開' : '音效關'} · ${S.room.correction ? '矯正開' : '矯正關'} · 削波預留 ${headroom(S).toFixed(1)} dB`));
+    h('span', { class: 'tm-d' }, S.ui.bypass ? h('b', { class: 'tm-bypass' }, '全部旁通中：原音，Fono 沒有處理任何聲音') : `${S.fx.on ? '音效開' : '音效關'} · ${S.room.correction ? '矯正開' : '矯正關'} · 削波預留 ${headroom(S).toFixed(1)} dB`));
   document.querySelectorAll('[data-eapo-banner]').forEach(el => renderEapoBanner(el));
   refreshLL();
 }
@@ -254,6 +254,9 @@ function buildPlay() {
       meters), h('p', { class: 'hint', id: 'meterHint' }, '顯示 Windows 預設輸出裝置每個聲道的峰值。'));
 
   const quick = h('div', { class: 'quick' });
+  // bypass: Equalizer APO keeps running when Fono is closed, so "everything off" must be one press away (genConfig writes an empty config)
+  const qByp = toggle({ label: '全部旁通', sub: '原音：Fono 全部不處理', value: !!S.ui.bypass, onInput: v => { S.ui.bypass = v; syncAll(); changed(); } });
+  qByp.el.id = 'qBypass'; qByp.el.title = tl('Fono 寫進 Equalizer APO 的設定（音效、房間矯正、耳機校正）在關掉 Fono 之後仍然有效。按這裡全部停掉，聽原音；再按一次恢復。');
   const qFx = toggle({ label: '音效', sub: 'EQ・混響・寬度', value: S.fx.on, onInput: v => { S.fx.on = v; syncAll(); changed(); } });
   const qCorr = toggle({ label: '房間矯正', sub: 'A/B 比較', value: S.room.correction, onInput: v => { S.room.correction = v; syncAll(); changed(); } });
   const qRev = toggle({ label: '混響', sub: '空間殘響', value: S.fx.rev.on, onInput: v => { S.fx.rev.on = v; syncAll(); changed(); } });
@@ -261,8 +264,8 @@ function buildPlay() {
   qHaf.el.classList.add('need4');
   const qLow = toggle({ label: '低延遲', sub: '0 ms', value: !!S.ui.lowLatency, onInput: v => setLowLatency(v) });
   qLow.el.title = LL_TIP; qLow.el.id = 'qLow';
-  quick.append(qFx.el, qCorr.el, qRev.el, qHaf.el, qLow.el);
-  ui.quick = { qFx, qCorr, qRev, qHaf, qLow };
+  quick.append(qByp.el, qFx.el, qCorr.el, qRev.el, qHaf.el, qLow.el);
+  ui.quick = { qByp, qFx, qCorr, qRev, qHaf, qLow };
   const modeKeys = keys({ options: MODES.slice(0, 3).map(m => ({ id: m.id, label: m.label })), value: S.room.mode, onInput: v => setMode(v) });
   ui.playMode = modeKeys;
   [...modeKeys.el.children].slice(1).forEach(b => b.classList.add('need4'));   // 2.0 / headphones: stereo only
@@ -1266,7 +1269,7 @@ function syncAll() {
     const n = $('#irName'); if (n) { n.textContent = F.rev.src === 'custom' ? (F.rev.customName ? '自訂 IR：' : '尚未載入自訂 IR') : ''; if (F.rev.src === 'custom' && F.rev.customName) n.append(h('span', { 'data-i18n-skip': '' }, F.rev.customName)); }
     drawFxCurve();
   }
-  if (ui.quick) { ui.quick.qFx.set(F.on); ui.quick.qCorr.set(R.correction); ui.quick.qRev.set(F.rev.on); ui.quick.qHaf.set(R.hafler); ui.quick.qLow.set(!!S.ui.lowLatency); ui.playMode.set(R.mode); }
+  if (ui.quick) { ui.quick.qByp.set(!!S.ui.bypass); ui.quick.qFx.set(F.on); ui.quick.qCorr.set(R.correction); ui.quick.qRev.set(F.rev.on); ui.quick.qHaf.set(R.hafler); ui.quick.qLow.set(!!S.ui.lowLatency); ui.playMode.set(R.mode); }
   if (ui.room) {
     const u = ui.room;
     u.sel.set(R.mode); u.corrT.set(R.correction); u.haf.set(R.hafler); u.rlp.set(R.rearLP); u.kLp.set(R.rearLPHz); u.kX.set(R.xover);

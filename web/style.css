@@ -1735,3 +1735,14 @@ label.field > span, .field > span { font-weight: 600; }
 .noise-box { margin-top: 16px; }
 .noise-box .feat-h { margin: 0 0 6px; }
 .noise-box .noise-sum { margin: 0 0 4px; }
+
+/* one-click calibration: distance with level, correction range, apply safety net, bypass (2.15.0) */
+.graph-legend .lg-band { display: inline-block; width: 22px; height: 12px; background: var(--grid); border: 1px solid var(--line); }
+.lr-box .lr-mic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 4px; font-size: 13px; color: var(--ink-2); }
+.lr-box .lr-mic .num-in { width: 72px; padding: 4px 8px; }
+.lr-box .lr-advice { margin: 6px 0 0; }
+.persist-note { margin-top: 16px; padding: 12px 14px; border: 1px solid var(--line-2); border-left: 3px solid var(--accent); border-radius: var(--r); background: var(--bg-2); }
+.persist-note p { margin: 0 0 6px; }
+#verifyTable { margin: 12px 0; }
+.tm-bypass { color: var(--warn); }
+#qBypass.on { box-shadow: 0 0 0 2px var(--warn); }

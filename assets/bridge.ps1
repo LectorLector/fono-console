@@ -95,8 +95,9 @@ namespace Fono {
       return r == 0;
     }
   }
-  // Was an HKLM key written after Windows started? Device Selector writes a device's FxProperties when Equalizer APO is added;
-  // the audio engine only loads it after a restart, so "written since boot" = installed but not active yet.
+  // Was an HKLM key written after Windows started? Only Equalizer APO's Device Selector writes SOFTWARE\EqualizerAPO\Child APOs\{device};
+  // the audio engine loads the APO at start-up, so "written since boot" = added but not active yet. Do not use the device's
+  // FxProperties key: Windows itself rewrites it whenever the device plays, so its time says nothing about Equalizer APO.
   public static class Reg {
     [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] static extern int RegOpenKeyEx(UIntPtr hKey, string sub, int opt, int sam, out UIntPtr res);
     [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] static extern int RegQueryInfoKey(UIntPtr hKey, IntPtr cls, IntPtr clsLen, IntPtr res, IntPtr subKeys, IntPtr maxSub, IntPtr maxCls, IntPtr vals, IntPtr maxValName, IntPtr maxVal, IntPtr sec, out long ft);
@@ -251,7 +252,7 @@ function Poll-Devices([bool]$force) {
       } catch {}
       # pend: Equalizer APO was added to this device after Windows started, so it is not active until a restart
       $pend = $false
-      if ($hasEapo -and $script:audioOk) { try { $pend = [Fono.Reg]::ChangedSinceBoot("SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render\$($k.PSChildName)\FxProperties") } catch {} }
+      if ($hasEapo -and $script:audioOk) { try { $pend = [Fono.Reg]::ChangedSinceBoot("SOFTWARE\EqualizerAPO\Child APOs\$($k.PSChildName)") } catch {} }
       $list += @{ guid = "$($k.PSChildName)"; name = "$desc"; iface = "$ifn"; eapo = $hasEapo; pend = [bool]$pend; rate = $rate; bits = $bits; ch = $ch; inp = [bool]$capIf["$ifn"] }
     } catch {}
   }

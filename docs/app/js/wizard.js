@@ -18,6 +18,7 @@ import { spectra, solveART, predictCV, predictDrift, firFor, mainsFIR, ART_BANDS
 
 let C; // { S, RT, saveState, applyEapo, syncAll }
 import { add as logAdd } from './applog.js';
+import { polarityOf, relativePolarity, balanceOf, sameSpeaker, flArrivalOff } from './lrcheck.js';
 /** A measurement log line: shown in the wizard and kept in the in-app log ring (bug-report bundle). */
 function wpush(line) { W.log.push(line); logAdd('meas', line, /^⚠/.test(line) ? 'warn' : 'info'); }
 const W = { step: 'setup', outputs: [], inputs: [], outId: '', inId: '', results: {}, running: false, log: [], verify: {} };
@@ -74,7 +75,8 @@ function outputCheck() {
   if (rd.unknown) return null;
   if (rd.missing) return { text: '設定裡指定的喇叭裝置現在沒有連接（可能是拔掉的舊音效卡）：到「房間 > 裝置」改選現在接喇叭的裝置。', go: true };
   const nm = `${rd.name || '喇叭'}${rd.iface ? ' (' + rd.iface + ')' : ''}`;
-  if (rd.eapo === false) return { text: `Equalizer APO 沒有裝在「${nm}」上：量測路由與矯正都不會生效。先用 Device Selector 勾選它並重新開機。`, selector: true };
+  if (rd.eapo === false) return { text: `Equalizer APO 沒有裝在「${nm}」上：量測路由與矯正都不會生效。先用 Device Selector 勾選它並重新開機。`, selector: true, block: true };
+  if (rd.pend) return { text: `Equalizer APO 已經裝到「${nm}」，但要重新開機才會生效。現在量的話，左右喇叭不會被分開播放，量到的結果不可信。請先重新開機再量。`, block: true };
   if (out && rd.iface && !outMatches(out, rd)) return { text: `上面選的播放裝置不是 Fono 設定的喇叭裝置「${nm}」：量測路由只寫在「${nm}」上，請把播放裝置改成它。` };
   return null;
 }
@@ -444,7 +446,8 @@ function measLogLine(ch, p, a) {
   const warn = a.peakDb > -1 ? '（錄音削波，請調低麥克風增益或掃頻音量）' : a.snrDb < 40 ? '（訊噪比偏低）' : '';
   const rep = a.rep ? `重複性 ±${a.rep.maxStd.toFixed(1)} dB（${a.sweeps} 次掃頻）${a.rep.maxStd > REP_MAX ? ' ⚠ 偏大，環境有變動' : ''}` : '單次掃頻';
   const lowSnr = a.snrF && a.okMask ? badRanges(a.snrF.f, a.okMask).filter(([f0]) => f0 < 300).map(([f0, f1]) => `${Math.round(f0)}–${Math.round(f1)} Hz`) : [];
-  return `${ch} 位置${p + 1}：到達 ${a.arrivalMs.toFixed(2)} ms · 訊噪比 ${a.snrDb.toFixed(0)} dB · 極性 ${a.polarity > 0 ? '正' : '反'} · ${rep}${a.dropped ? `（${a.dropped} 次無效已剔除）` : ''} ${warn}${lowSnr.length ? ' · 訊噪比不足：' + lowSnr.join('、') : ''}`;
+  const pol = polarityOf(a).sign;
+  return `${ch} 位置${p + 1}：到達 ${a.arrivalMs.toFixed(2)} ms · 訊噪比 ${a.snrDb.toFixed(0)} dB · 極性 ${pol > 0 ? '正' : pol < 0 ? '反' : '無法判定'} · ${rep}${a.dropped ? `（${a.dropped} 次無效已剔除）` : ''} ${warn}${lowSnr.length ? ' · 訊噪比不足：' + lowSnr.join('、') : ''}`;
 }
 
 /** Which bands the EQ skipped because the room noise was too close to the sweep (SNR < 15 dB). */
@@ -469,7 +472,7 @@ function compute() {
     const reps = list.map(x => x.rep?.maxStd).filter(Number.isFinite);
     out.chans[ch] = {
       curve: avg, eq, level: bandLevel(smooth(avg, 6), 500, 2000),
-      arrival: list[0].arrivalMs, polarity: list[0].polarity, snr: Math.min(...list.map(x => x.snrDb)),
+      arrival: list[0].arrivalMs, pol: polarityAll(list), snr: Math.min(...list.map(x => x.snrDb)),
       snrF: sf, rep: reps.length ? Math.max(...reps) : null, noisy: mask ? badRanges(mask.f, mask.ok).filter(([f0, f1]) => f1 >= 20 && f0 <= fmax) : [],
     };
   }
@@ -488,8 +491,61 @@ function compute() {
     out.gains[k] = Math.round((refL - c.level + rearOffset) * 2) / 2;
   }
   out.fmax = fmax;
+  out.pairs = lrPairs(out.chans);
+  out.routeWarn = (W.results.FL?.length && flArrivalOff(out.chans.FL?.arrival)) ? 'fl' : out.pairs.some(p => p.same) ? 'same' : '';
   W.calc = out;
   out.sub = calcSubAlign({ delay: true, gain: true });
+}
+
+/** Polarity of one speaker over its positions (lrcheck.js): the confident positions must agree, otherwise "can't tell" (sign 0). */
+function polarityAll(list) {
+  const ps = list.map(m => polarityOf(m)), sure = ps.filter(p => p.sign);
+  const sign = sure.length && sure.every(p => p.sign === sure[0].sign) ? sure[0].sign : 0;
+  return { sign, conf: Math.min(...ps.map(p => p.conf)) };
+}
+
+/** Left / right pairs that were both measured: level balance, arrival difference, same / opposite polarity, "same speaker twice". */
+function lrPairs(chans) {
+  const out = [];
+  for (const [a, b] of [['FL', 'FR'], ['SL', 'SR']]) {
+    const A = W.results[a]?.[0], B = W.results[b]?.[0];
+    if (!chans[a] || !chans[b] || !A || !B) continue;
+    out.push({ a, b, bal: balanceOf(chans[a].level, chans[b].level), dtMs: chans[b].arrival - chans[a].arrival, rel: relativePolarity(A, B),
+      same: sameSpeaker(chans[a].curve, chans[b].curve, chans[a].arrival, chans[b].arrival).same });
+  }
+  return out;
+}
+
+/** Plain-language L/R summary under the result graph. */
+function pairBox(r) {
+  if (!r.pairs?.length && !r.routeWarn) return '';
+  const VB = { ok: '平衡', slight: '略有差距', off: '不平衡' }, VC = { ok: '', slight: 'var(--warn)', off: 'var(--bad)' };
+  const cell = (val, color) => h('td', {}, h('span', { style: color ? `color:${color}` : '' }, val));
+  const rows = (r.pairs || []).map(p => {
+    const { a, b, bal, dtMs, rel } = p, d = Math.abs(dtMs), cm = Math.round(d * 34.3);
+    return h('tr', {}, h('td', {}, h('b', {}, `${a}／${b}`)),
+      bal ? cell(bal.louder ? `${bal.louder === 'R' ? b : a} 大 ${Math.abs(bal.diff).toFixed(1)} dB · ${VB[bal.verdict]}` : `一樣大聲 · ${VB.ok}`, VC[bal.verdict]) : cell('—'),
+      cell(d < 0.03 ? '同時到達' : `${dtMs > 0 ? b : a} 晚 ${d.toFixed(2)} ms（約 ${cm} cm）`, d >= 0.2 ? 'var(--warn)' : ''),
+      cell(rel.sign > 0 ? '兩顆一致' : rel.sign < 0 ? '兩顆相反：可能有一顆接反' : '無法判定', rel.sign < 0 ? 'var(--bad)' : ''));
+  });
+  const warn = r.routeWarn === 'fl' ? `FL 的到達時間應該是 0（計時嗶聲和掃頻都由 FL 發出），這次卻是 ${r.chans.FL.arrival.toFixed(2)} ms：聲音沒有照路由從 FL 出來。`
+    : r.routeWarn === 'same' ? '兩顆喇叭量出來幾乎一模一樣，看起來兩次都是同一顆喇叭在響。' : '';
+  return h('div', { class: 'lr-box', id: 'lrBox' },
+    warn ? h('div', { class: 'banner warn', id: 'routeWarn' }, h('span', {}, warn + '最常見的原因是 Equalizer APO 還沒在這個播放裝置上生效（Device Selector 勾選後要重新開機）。這次的延遲、音量和極性都不可信，請重開機後再量一次。')) : '',
+    rows.length ? h('h3', { class: 'feat-h' }, '左右檢查') : '',
+    rows.length ? h('table', { class: 'modes-table lr-table' }, h('tr', {}, ...['喇叭', '音量差（500–2000 Hz）', '到達時間差', '極性'].map(t => h('th', {}, t))), ...rows) : '',
+    rows.length ? h('p', { class: 'hint lr-note' }, '音量差 0.75 dB 以內聽不出來，「套用音量」會把大聲的那邊調低。到達時間都是相對 FL 發出的計時短嗶聲，所以 FL 一定是 0，要看的是兩顆的差；「套用延遲」會讓早到的那顆等一下。極性是比較兩顆直達聲的低頻波形（同型號喇叭應該一模一樣）；「無法判定」代表反射太強或訊噪比不夠，不代表接反。') : '');
+}
+
+/** Legend for the result graph: one solid (measured) and one dashed (predicted after the EQ) line per speaker. */
+function graphLegend(keys) {
+  const sw = (color, dash) => h('i', { class: 'lg-sw', 'aria-hidden': 'true', style: `border-top:2.5px ${dash ? 'dashed' : 'solid'} ${color}` });
+  const ink = css('--ink-2') || 'currentColor';
+  return h('div', { class: 'graph-legend', id: 'wizLegend' },
+    ...keys.map(k => h('span', { class: 'lg-it' }, h('i', { class: 'lg-dot', 'aria-hidden': 'true', style: `background:${COLORS[k]}` }), k)),
+    h('span', { class: 'lg-sep', 'aria-hidden': 'true' }),
+    h('span', { class: 'lg-it' }, sw(ink), '實線：實測'), h('span', { class: 'lg-it' }, sw(ink, true), '虛線：套用建議 EQ 後（預估）'),
+    h('p', { class: 'hint lg-note' }, '實線是麥克風在聽音位置量到的頻率響應；虛線是套用下面建議的 EQ 之後預計的樣子（只削掉房間造成的低頻峰，凹陷不補）。兩條線差越多，代表那裡被削得越多。'));
 }
 
 /**
@@ -515,7 +571,7 @@ async function applyResults(sel) {
     if (isSub) continue;
     if (sel.delay && r.allFour) S.room.ch[k].delay = r.delays[k];
     if (sel.gain) S.room.ch[k].gain = Math.max(-24, Math.min(6, r.gains[k]));
-    if (sel.pol && c.polarity < 0) S.room.ch[k].invert = true;
+    if (sel.pol && c.pol?.sign < 0) S.room.ch[k].invert = true;   // only a confident reading (lrcheck.js), never "can't tell"
   }
   if (sel.sub) {   // recomputed against the delays / gains that were just applied
     const a = calcSubAlign({ delay: false, gain: false });
@@ -649,7 +705,7 @@ function render(msg, waiting, opt = {}) {
         h('li', {}, '擴大機音量旋鈕放在平常聽的位置，量測期間不要動。'),
         h('li', {}, '每顆喇叭會播一聲短嗶（計時參考，固定由 FL 發出）和約 6 秒的掃頻，依「掃頻次數」重複並平均。'),
         h('li', {}, '開始前會先聽 5 秒環境噪音、用 FL 播 1.5 秒短掃頻檢查音量（可略過）；太吵的頻段不會被 EQ 修正。')),
-      h('div', { class: 'wiz-actions' }, h('button', { class: 'btn primary big', onclick: () => { if (classifyInput(inLabel()).loopback) { toast(LOOPBACK_MSG, true); return; } W.step = 'run'; runAll(); } }, '開始一鍵校正'),
+      h('div', { class: 'wiz-actions' }, h('button', { class: 'btn primary big', onclick: () => { if (classifyInput(inLabel()).loopback) { toast(LOOPBACK_MSG, true); return; } const p = outputCheck(); if (p?.block && !confirm(p.text + '\n\n仍要量測嗎？')) return; W.step = 'run'; runAll(); } }, '開始一鍵校正'),
         window.__fonoDemo ? h('button', { class: 'btn', type: 'button', id: 'wizDemoLoad', onclick: demoLoad }, '載入示範量測（模擬臥室）看結果') : null));
     return;
   }
@@ -662,7 +718,9 @@ function render(msg, waiting, opt = {}) {
       h('td', {}, `${c.arrival.toFixed(2)} ms`),
       h('td', {}, sub ? (si >= 0 ? `${(sa.subs[si].delayMs + sa.shiftMs).toFixed(2)} ms` : '—') : r.allFour ? `${r.delays[k].toFixed(2)} ms` : `—（需量全部${r.act.length === 4 ? '四' : '兩'}顆）`),
       h('td', {}, sub ? '—' : `${r.gains[k] > 0 ? '+' : ''}${r.gains[k].toFixed(1)} dB`),
-      h('td', {}, sub ? (si >= 0 ? (sa.subs[si].invert ? h('span', { style: 'color:var(--bad)' }, '反相 180°') : '正相 0°') : '—') : c.polarity < 0 ? h('span', { style: 'color:var(--bad)' }, '反相！') : '正常'), h('td', {}, c.snr.toFixed(0) + ' dB'),
+      h('td', {}, sub ? (si >= 0 ? (sa.subs[si].invert ? h('span', { style: 'color:var(--bad)' }, '反相 180°') : '正相 0°') : '—')
+        : c.pol?.sign < 0 ? h('span', { style: 'color:var(--bad)', title: '直達聲的低頻波形是反的：檢查這顆的喇叭線紅黑有沒有接反。' }, '反相')
+        : c.pol?.sign > 0 ? '正常' : h('span', { class: 'muted', title: '直達聲的低頻波形正負都有、沒有一邊明顯較大（反射太強或訊噪比不夠），不能判斷接線。這不代表接反。' }, '無法判定')), h('td', {}, c.snr.toFixed(0) + ' dB'),
       h('td', { style: c.rep > REP_MAX ? 'color:var(--bad)' : '' }, c.rep == null ? '—' : `±${c.rep.toFixed(1)} dB${c.rep > REP_MAX ? ' ⚠' : ''}`)); });
     const sel = { eq: true, delay: true, gain: true, pol: false, sub: !!sa };
     const tg = (k, label) => toggle({ label, small: true, value: sel[k], onInput: v => { sel[k] = v; } }).el;
@@ -678,8 +736,10 @@ function render(msg, waiting, opt = {}) {
       h('p', { class: 'hint' }, '亮線：套用對齊後；灰線：延遲 0、正相。這是依實測算出的預測，套用後可再量一次驗證。重低音的音量請用耳朵或在房間頁調整。')) : null;
     box.append(
       h('canvas', { class: 'graph', id: 'wizGraph', style: 'height:300px' }),
+      graphLegend(Object.keys(r.chans)),
+      pairBox(r),
       h('table', { class: 'modes-table', style: 'margin-top:12px' },
-        h('tr', {}, ...['聲道', '濾波器', '駐波誤差', '到達', '建議延遲', '建議增益', '極性', '訊噪比', '重複性'].map(t => h('th', {}, t))), ...rows),
+        h('tr', {}, ...['聲道', '濾波器', '駐波誤差', '到達（相對 FL）', '建議延遲', '建議增益', '極性', '訊噪比', '重複性'].map(t => h('th', {}, t))), ...rows),
       noisyHint(r),
       subBox || '',
       h('p', { class: 'hint' }, `矯正範圍 ${Math.round(r.fLowAll || 20)}–${r.fmax} Hz（依房間尺寸算出的施羅德頻率）。只削峰不補凹陷；延遲依目前模式（${C.S.room.mode === 'quadB' ? 'B 同時到達' : 'A 後方晚 15 ms'}）計算。`),

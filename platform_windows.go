@@ -371,7 +371,9 @@ func launchDeviceSelector() error {
 	}
 	// Equalizer APO's Qt tools find their platform plugin (qt\platforms) relative to the working directory, like its Start-menu
 	// shortcuts do: started from Fono's own folder they fail with "no Qt platform plugin could be initialized".
-	_, err := runPS("Start-Process -FilePath " + psQuote(p) + " -WorkingDirectory " + psQuote(inst) + " -Verb RunAs")
+	// An elevated start does not reliably keep -WorkingDirectory, so the elevated cmd changes into the folder itself.
+	inner := `cd /d "` + inst + `" && start "" "` + p + `"`
+	_, err := runPS("Start-Process -FilePath cmd.exe -ArgumentList '/c', " + psQuote(inner) + " -WorkingDirectory " + psQuote(inst) + " -Verb RunAs -WindowStyle Hidden")
 	return err
 }
 

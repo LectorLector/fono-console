@@ -2,7 +2,7 @@
 import { h } from './widgets.js';
 import { t as tl } from './i18n.js';
 import { add as logAdd } from './applog.js';
-import { classifyInput, inputKind, LOOPBACK_MSG, ARRAY_INTRO, ARRAY_STEPS, YETI_INTRO, YETI_STEPS } from './capture.js';
+import { classifyInput, LOOPBACK_MSG, ARRAY_INTRO, ARRAY_STEPS, UNCAL_INTRO, UNCAL_STEPS } from './capture.js';
 export { h };
 export const $ = (sel, root = document) => root.querySelector(sel);
 // ================================================================ utils
@@ -74,12 +74,12 @@ export function drawGraph(c, o) {
   return { X, Y };
 }
 
-/** Advice under an input-device list: a loopback input cannot measure anything; an array / communications microphone needs Windows' processing turned off. Always returns an element (empty when the label is fine). */
-export function inputAdvice(label, { id } = {}) {
+/** Advice under an input-device list: a loopback input cannot measure anything; an array / communications microphone needs Windows' processing turned off; any other microphone without a calibration file (cal false) gets the set-up tips. Always returns an element. */
+export function inputAdvice(label, { id, cal = true } = {}) {
   const c = classifyInput(label), box = h('div', { class: 'in-advice', ...(id ? { id } : {}) });
   if (c.loopback) box.append(h('div', { class: 'banner bad', role: 'alert' }, LOOPBACK_MSG));
   else if (c.array) box.append(h('div', { class: 'banner warn' }, h('b', {}, ARRAY_INTRO), h('ol', { class: 'wiz-tips' }, ...ARRAY_STEPS.map(x => h('li', {}, x)))));
-  else if (inputKind(label).yeti) box.append(h('details', { class: 'banner info mic-tips', open: '' }, h('summary', {}, h('b', {}, YETI_INTRO)), h('ol', { class: 'wiz-tips' }, ...YETI_STEPS.map(x => h('li', {}, x)))));
+  else if (label && !cal) box.append(h('details', { class: 'banner info mic-tips', open: '' }, h('summary', {}, h('b', {}, UNCAL_INTRO)), h('ol', { class: 'wiz-tips' }, ...UNCAL_STEPS.map(x => h('li', {}, x)))));
   return box;
 }
 

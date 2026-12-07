@@ -10,7 +10,7 @@ import { symProvider, stereoOf } from './stereo.js';
 import { applyMicCal } from './acoustics.js';
 import { measureMicAveraged, pairedIO, measureAveraged, welchNoise, noiseEquivCurve, curveWindow, snrMask, badRanges, meanSnrCurve, noiseSummary, suggestLevel, ambientVerdict, estimateSeconds } from './avg.js';
 import { fft } from './fft.js';
-import { openMic, driftCorrect, pickChannel, chanOf, micKey, channelHealth, lockBegin, lockEnd, lockHolder, capLevel, WIN_MIC_NOTE, classifyInput, inputKind, inputDisplayLabel, LOOPBACK_MSG, pickMeasureInput, pickPlaybackOutput } from './capture.js';
+import { openMic, driftCorrect, pickChannel, chanOf, micKey, channelHealth, lockBegin, lockEnd, lockHolder, capLevel, WIN_MIC_NOTE, classifyInput, inputDisplayLabel, LOOPBACK_MSG, pickMeasureInput, pickPlaybackOutput, hasMicCal } from './capture.js';
 import { buildExport } from './export.js';
 import { locale } from './i18n.js';
 import { artReportChart } from './lab2.js';
@@ -41,7 +41,7 @@ async function listDevices() {
   const live = (list, id) => (id && list.some(d => d.deviceId === id) ? id : '');
   const rd = roomDev(), byRoom = rd && W.outputs.find(d => outMatches(d.label, rd));   // the device Fono routes the sweeps on
   W.outId = live(W.outputs, W.outId) || live(W.outputs, C.S.meas.outId) || byRoom?.deviceId || pickPlaybackOutput(W.outputs);
-  W.inId = live(W.inputs, W.inId) || live(W.inputs, C.S.mic.deviceId) || pickMeasureInput(W.inputs);
+  W.inId = live(W.inputs, W.inId) || live(W.inputs, C.S.mic.deviceId) || pickMeasureInput(W.inputs, C.S.mic.cal);
 }
 
 /** Demo: a synthetic recording (see demorec.js). The first ambient check is loud (air conditioner) so the warning shows; later ones are quiet. */
@@ -64,7 +64,7 @@ function noteTrack(mic) {
 }
 /** The Windows device (from the bridge's list) that the measurement routing is written for, or null. */
 const roomDev = () => { const g = roomDevice(C.S); return g ? (C.RT.devices || []).find(d => d.guid === g) || { guid: g, missing: true } : null; };
-/** Does a browser output label ("喇叭 (FIIO KA13)") name the same endpoint as a bridge device {name, iface}? */
+/** Does a browser output label ("喇叭 (USB DAC)") name the same endpoint as a bridge device {name, iface}? */
 const outMatches = (label, d) => !!(label && d && d.iface && label.includes(d.iface) && (!d.name || label.includes(d.name)));
 /** Plain-language problems with the playback side before measuring: no speaker device chosen, not connected, no Equalizer APO on it, or a different device picked in the list. */
 function outputCheck() {
@@ -149,8 +149,8 @@ function begin(name) {
 function end(name) { W.running = false; lockEnd(name); }
 const LOCK_NAME = { wizard: '一鍵校正', verify: '驗證量測', mic: '麥克風配對', pink: '粉紅噪音比對', art: 'ABC 驗證' };
 export const lockBeginExt = begin, lockEndExt = end;
-if (typeof navigator !== 'undefined' && navigator.mediaDevices?.addEventListener) navigator.mediaDevices.addEventListener('devicechange', () => { if (lockHolder()) { W.devChanged = true; return; } if (C && !W.running && W.step === 'setup') listDevices().then(() => render()).catch(() => {}); });   // USB mic (Yeti) plugged in / out: refresh the lists
-/** After a run: audio devices appeared / vanished meanwhile (USB replug, Spark DAC headphone <-> speaker switch). */
+if (typeof navigator !== 'undefined' && navigator.mediaDevices?.addEventListener) navigator.mediaDevices.addEventListener('devicechange', () => { if (lockHolder()) { W.devChanged = true; return; } if (C && !W.running && W.step === 'setup') listDevices().then(() => render()).catch(() => {}); });   // a USB mic plugged in / out: refresh the lists
+/** After a run: audio devices appeared / vanished meanwhile (USB replug, a DAC switching between headphones and speakers). */
 function devChangeNote() {
   if (!W.devChanged) return;
   W.devChanged = false;
@@ -627,7 +627,7 @@ function render(msg, waiting, opt = {}) {
         (!W.outputs.length || !W.inputs.length || !W.inputs.some(d => d.label)) ? h('div', { class: 'banner warn wiz-nodev', id: 'wizNoDev' }, h('span', {}, '找不到音訊裝置，或瀏覽器還沒拿到麥克風權限（裝置名稱是空白的）。請允許使用麥克風、確認 USB 麥克風已插好，再按「重新偵測」。'), h('button', { class: 'btn', type: 'button', onclick: () => { listDevices().then(() => render()).catch(() => render()); } }, '重新偵測')) : '',
         h('label', { class: 'field' }, h('span', {}, '播放裝置（接喇叭的音效卡或 DAC；四聲道選多聲道音效卡）'), outSel),
         h('label', { class: 'field' }, h('span', {}, '量測麥克風'), inSel),
-        inputAdvice(inLabel(), { id: 'wizInAdvice' }),
+        inputAdvice(inLabel(), { id: 'wizInAdvice', cal: hasMicCal(C.S.mic.cal, W.inId) }),
         h('div', { class: 'field' }, h('span', {}, '要量的喇叭'), chK),
         h('div', { class: 'field' }, h('span', {}, '麥克風位置數（多點平均更準）'), posK.el)),
       est,
@@ -643,7 +643,7 @@ function render(msg, waiting, opt = {}) {
         h('p', { class: 'hint', id: 'wizWinNote' }, WIN_MIC_NOTE));
         d.addEventListener('toggle', () => { (S.ui ||= {}).wizAdvOpen = d.open; C.saveState(); }); return d; })(),
       h('ol', { class: 'wiz-tips' },
-        h('li', {}, inputKind(inLabel()).yeti ? '麥克風直立放在耳朵高度（Yeti 有標誌的那面朝前方喇叭），用腳架或書固定。' : '麥克風放在耳朵高度、朝天花板，用腳架或書固定。'),
+        h('li', {}, '麥克風放在耳朵高度，用腳架或書固定：頂端收音的朝天花板；側面收音的直立放、正面朝前方喇叭。'),
         h('li', {}, '擴大機音量旋鈕放在平常聽的位置，量測期間不要動。'),
         h('li', {}, '每顆喇叭會播一聲短嗶（計時參考，固定由 FL 發出）和約 6 秒的掃頻，依「掃頻次數」重複並平均。'),
         h('li', {}, '開始前會先聽 5 秒環境噪音、用 FL 播 1.5 秒短掃頻檢查音量（可略過）；太吵的頻段不會被 EQ 修正。')),

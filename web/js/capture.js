@@ -51,53 +51,45 @@ export const LOOPBACK_MSG = '這個輸入是「內錄」（立體聲混音／Wha
 export const ARRAY_INTRO = '這看起來是陣列／通訊／免持麥克風：Windows 或廠商軟體常會偷偷做降噪、回音消除與音訊增強，量測會被扭曲。請照下面的步驟處理（或改用 USB 量測麥克風）。';
 export const ARRAY_STEPS = ['Windows「設定 > 系統 > 音效 > 麥克風 > 內容」：關閉「音訊增強」。', '關閉廠商的麥克風降噪（例如 AMD Noise Suppression、Realtek／Nahimic／Dolby 的麥克風處理）。', '控制台「聲音 > 通訊」：選「不執行任何動作」。', '麥克風內容 > 進階：關閉「允許應用程式獨佔控制」。'];
 export const ARRAY_WARN = ARRAY_INTRO + ' ' + ARRAY_STEPS.map((x, i) => `${i + 1}) ${x}`).join(' ');
-// USB microphones made for voice (Blue / Logitech Yeti and similar): fine for room measurement below a few kHz, but they have their
-// own physical controls (pattern, gain, mute), no calibration file, and their own USB clock (drift correction handles that).
-const MEAS_MIC_RE = /umik|umm-?6|ecm-?8000|emm-?6|measurement mic|量測麥克風/i;
-const YETI_RE = /yeti/i;
-const USB_MIC_RE = /yeti|snowball|quadcast|nt-usb|at2020 ?usb|seiren|fifine|usb microphone|usb 麥克風/i;
-/** Extra label facts used for device picking and advice: meas = calibrated measurement mic, usbMic = USB voice mic, yeti = a Yeti (any model). */
-export function inputKind(label) {
-  const l = String(label || ''), c = classifyInput(l), ok = !c.loopback && !c.array;
-  return { ...c, meas: ok && MEAS_MIC_RE.test(l), usbMic: ok && USB_MIC_RE.test(l), yeti: ok && YETI_RE.test(l) };
-}
+// No brand or model names here: Fono works with any microphone and any output. Devices are judged only by what every device
+// reports (loopback / array wording, Windows default, a loaded calibration file) and the user's own choice always wins.
+/** Does this microphone (device id) have a calibration file loaded (whole device or one merge-cable channel)? */
+export const hasMicCal = (cal, id) => !!id && Object.keys(cal || {}).some(k => k === id || k.startsWith(id + '#'));
 /**
- * The best default measurement input from enumerateDevices() audioinput entries: a measurement mic, then a USB mic (Yeti...),
- * then a USB sound card input, then the system default, then any other non-loopback input; arrays rank last. Returns a deviceId or ''.
+ * The best default measurement input from enumerateDevices() audioinput entries: a microphone with a loaded calibration file,
+ * then any plain microphone (the system default first on a tie), arrays / communications mics last, loopback never. Returns a deviceId or ''.
  */
-export function pickMeasureInput(inputs) {
+export function pickMeasureInput(inputs, cal) {
   const list = (inputs || []).filter(d => d && d.deviceId && d.deviceId !== 'communications');
   const score = d => {
-    const k = inputKind(d.label);
+    const k = classifyInput(d.label);
     if (k.loopback) return -1;
-    if (k.meas) return 50;
-    if (k.usbMic) return 40;
-    if (/USB Sound Device|CM6206/i.test(d.label || '')) return 30;
+    if (hasMicCal(cal, d.deviceId)) return 50;
     if (k.array) return 5;
-    return d.deviceId === 'default' ? 20 : 10;
+    return d.deviceId === 'default' ? 31 : 30;
   };
   let best = null, bs = -1;
   for (const d of list) { const s = score(d); if (s > bs) { best = d; bs = s; } }
   return bs >= 0 && best ? best.deviceId : '';
 }
-/** Outputs that are really the headphone jack of a USB microphone (Yeti...) or a display: never a sensible default for measuring speakers. */
-export const MIC_OUTPUT_RE = /yeti|snowball|quadcast|nt-usb|at2020 ?usb|seiren|microphone|麥克風/i;
-const DISPLAY_OUT_RE = /HDMI|NVIDIA|Intel\(R\) Display|顯示器|Monitor|AMD High Definition/i;
-/** The best default playback device: a multichannel USB card, then the system default (unless it is a mic / display output), then any other plain output. */
+// Display audio (HDMI / DisplayPort of a graphics card or monitor) is a device class, not a brand: it never drives the speakers being measured.
+export const DISPLAY_OUT_RE = /HDMI|DisplayPort|NVIDIA High Definition|AMD High Definition|Intel\(R\) Display|顯示器|Monitor/i;
+/** The default playback device when the user has not picked one and no room device matches: the Windows default output, else any non-display output. */
 export function pickPlaybackOutput(outputs) {
   const list = (outputs || []).filter(d => d && d.deviceId && d.deviceId !== 'communications');
-  const plain = d => !MIC_OUTPUT_RE.test(d.label || '') && !DISPLAY_OUT_RE.test(d.label || '');
-  const d = list.find(d => /USB Sound Device|CM6206|7\.1/i.test(d.label || '') && plain(d)) || list.find(d => d.deviceId === 'default' && plain(d)) || list.find(plain) || list[0];
+  const plain = d => !DISPLAY_OUT_RE.test(d.label || '');
+  const d = list.find(d => d.deviceId === 'default' && plain(d)) || list.find(plain) || list[0];
   return d ? d.deviceId : '';
 }
-export const YETI_INTRO = '偵測到 Yeti USB 麥克風：可以拿來量房間，但它是給人聲用的麥克風，量測前請先把機身設定好。';
-export const YETI_STEPS = [
-  '背面的收音模式旋鈕轉到「全向」（圓圈圖示），整個量測過程不要再轉；不要用「立體聲」（兩個聲道會不一樣）。',
-  '正面的增益旋鈕先轉到約 9～10 點鐘方向，再依量測前的音量檢查微調；機身燈閃紅色代表靜音，按一下讓它恆亮。',
-  '麥克風直立放在耳朵高度，印有標誌的那面朝向前方喇叭；每個位置都用同一個方向。',
-  'Windows 錄製裝置「麥克風 (Yeti…)」的格式設 2 聲道 16 位元 48000 Hz，關閉音訊增強；有裝 Logi G HUB 的話，關掉它的麥克風效果（例如 Blue VO!CE）。',
-  'Yeti 本身也有一個「喇叭 (Yeti…)」輸出，那是麥克風上的耳機孔，播放裝置不要選它。',
-  'Yeti 沒有校正檔，5 kHz 以上的高頻準度有限；Fono 的自動 EQ 預設只修正 300 Hz 以下的房間共振，影響不大。它和播放裝置用不同的時脈，Fono 會自動修正時脈漂移。'
+/** Tips for a microphone without a calibration file (any brand): what to set on it before measuring. */
+export const UNCAL_INTRO = '這支麥克風沒有載入校正檔：一樣可以量房間（矯正最重要的是低頻共振），量測前先確認下面幾點。';
+export const UNCAL_STEPS = [
+  '麥克風如果有收音模式（指向性）切換，切到「全向」，量測途中不要再改；不要用「立體聲」模式（左右聲道會不一樣）。',
+  '麥克風如果有增益旋鈕，先放在中間偏低，再依開始前的音量檢查微調；有靜音鍵或靜音燈的，確認沒有靜音。',
+  '看清楚收音方向：從頂端收音的麥克風朝天花板；從側面收音的（多數 USB 人聲麥克風）直立放、正面朝前方喇叭。每個位置都用同一個方向。',
+  'Windows「聲音 > 錄製 > 這支麥克風 > 內容」：進階選 48000 Hz，關閉音訊增強；麥克風廠商軟體的降噪或人聲效果也要關掉。',
+  '有些 USB 麥克風會多出一個同名的播放裝置，那是麥克風上的耳機孔，播放裝置不要選它。',
+  '沒有校正檔時高頻準度有限，但自動 EQ 預設只修正 300 Hz 以下，影響不大。麥克風和播放裝置的時脈不同，Fono 會自動修正時脈漂移。'
 ];
 /** Throws when the label is a loopback input (measurement would be meaningless). */
 export function assertMeasurable(label) { if (classifyInput(label).loopback) throw new Error(LOOPBACK_MSG); }

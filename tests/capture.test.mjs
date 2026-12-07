@@ -1,6 +1,7 @@
 // Real-hardware capture helpers (web/js/capture.js): channel pick, clock-drift estimate + resample, track checks, level cap, run lock, paired io.
+import fs from 'node:fs';
 import { test, ok, near, eq, suite, done } from './harness.mjs';
-import { pickChannel, channelHealth, micKey, splitKey, chanOf, assessTrack, estimateDrift, resampleDrift, driftCorrect, capLevel, lockBegin, lockEnd, lockHolder, inputKind, pickMeasureInput, pickPlaybackOutput } from '../web/js/capture.js';
+import { pickChannel, channelHealth, micKey, splitKey, chanOf, assessTrack, estimateDrift, resampleDrift, driftCorrect, capLevel, lockBegin, lockEnd, lockHolder, pickMeasureInput, pickPlaybackOutput, hasMicCal } from '../web/js/capture.js';
 import { pairedIO } from '../web/js/avg.js';
 import { makeStimulus, deconvolve, peakIndex } from '../web/js/measure.js';
 import { fft as fftf } from '../web/js/fft.js';
@@ -102,27 +103,27 @@ suite('clock drift');
   });
 }
 
-suite('device picking (Blue Yeti and other USB mics)');
+suite('device picking (no brand names: any microphone, any output)');
 {
   const ins = [
-    { deviceId: 'default', label: '預設 - 麥克風陣列 (AMD Audio Device)' },
-    { deviceId: 'mix', label: '立體聲混音 (Realtek(R) Audio)' },
-    { deviceId: 'arr', label: '麥克風陣列 (AMD Audio Device)' },
-    { deviceId: 'yeti', label: '麥克風 (Yeti Classic)' },
+    { deviceId: 'default', label: '預設 - 麥克風陣列 (Laptop Audio)' },
+    { deviceId: 'mix', label: '立體聲混音 (Onboard Audio)' },
+    { deviceId: 'arr', label: '麥克風陣列 (Laptop Audio)' },
+    { deviceId: 'usb', label: '麥克風 (Some USB Mic)' },
   ];
-  test('Yeti is recognised as a USB mic, not an array or loopback', () => { const k = inputKind('麥克風 (Yeti Classic)'); ok(k.yeti && k.usbMic && !k.array && !k.loopback); ok(!inputKind('麥克風陣列 (AMD Audio Device)').usbMic); ok(inputKind('Microphone (Yeti Stereo Microphone)').yeti); });
-  test('the Yeti wins over the default array mic and the loopback', () => eq(pickMeasureInput(ins), 'yeti'));
-  test('a calibrated measurement mic wins over the Yeti', () => eq(pickMeasureInput([...ins, { deviceId: 'umik', label: 'Microphone (Umik-1  Gain: 18dB)' }]), 'umik'));
+  test('a plain microphone wins over the default array mic and the loopback', () => eq(pickMeasureInput(ins), 'usb'));
+  test('a microphone with a loaded calibration file wins', () => eq(pickMeasureInput([...ins, { deviceId: 'cal', label: 'Microphone (Other Mic)' }], { cal: { f: [1], db: [0] } }), 'cal'));
+  test('a calibration file on one merge-cable channel counts', () => { ok(hasMicCal({ 'm#L': {} }, 'm')); ok(!hasMicCal({ 'mm': {} }, 'm')); ok(!hasMicCal(null, 'm')); ok(!hasMicCal({ '': {} }, '')); });
+  test('two plain mics: the system default first', () => eq(pickMeasureInput([{ deviceId: 'a', label: 'Mic (A)' }, { deviceId: 'default', label: '預設 - Mic (B)' }]), 'default'));
   test('only a loopback input: nothing to pick', () => eq(pickMeasureInput([ins[1]]), ''));
   test('no labels (no permission yet): the system default', () => eq(pickMeasureInput([{ deviceId: 'default', label: '' }, { deviceId: 'x', label: '' }]), 'default'));
   const outs = [
-    { deviceId: 'default', label: '預設 - 喇叭 (Yeti Classic)' },
-    { deviceId: 'yo', label: '喇叭 (Yeti Classic)' },
+    { deviceId: 'default', label: '預設 - PHL 499P9 (NVIDIA High Definition Audio)' },
     { deviceId: 'tv', label: 'PHL 499P9 (NVIDIA High Definition Audio)' },
-    { deviceId: 'fiio', label: '耳機 (FIIO KA13)' },
+    { deviceId: 'dac', label: '耳機 (USB DAC)' },
   ];
-  test('the Yeti headphone jack and the monitor are never the default playback device', () => eq(pickPlaybackOutput(outs), 'fiio'));
-  test('a multichannel USB card wins', () => eq(pickPlaybackOutput([...outs, { deviceId: 'cm', label: '喇叭 (USB Sound Device)' }]), 'cm'));
-  test('a plain system default is kept', () => eq(pickPlaybackOutput([{ deviceId: 'default', label: '預設 - 喇叭 (Realtek(R) Audio)' }, outs[3]]), 'default'));
+  test('display audio is never the default playback device', () => eq(pickPlaybackOutput(outs), 'dac'));
+  test('a plain Windows default is kept', () => eq(pickPlaybackOutput([{ deviceId: 'default', label: '預設 - 喇叭 (Onboard Audio)' }, outs[2]]), 'default'));
+  test('no brand is hard-coded in the device helpers', () => { const src = fs.readFileSync(new URL('../web/js/capture.js', import.meta.url), 'utf8') + fs.readFileSync(new URL('../web/js/setup.js', import.meta.url), 'utf8'); ok(!/yeti|snowball|quadcast|cm6206|fiio|ka13|umik|spark/i.test(src.replace(/S.dev.spark|dv.spark|dev.spark|'spark'|spark:/g, ''))); });
 }
 done('capture.test.mjs');

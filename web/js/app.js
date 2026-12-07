@@ -13,7 +13,7 @@ import { buildLibrary, libraryHooks } from './library.js';
 import { buildPinkMatch } from './pinkmatch.js';
 import { avgAlpha, bandLevelDb } from './pink.js';
 import { buildMeasureWizard, measureMicAvg, measureMicDual, refreshLayout, restoreRoutingSync, routingActive } from './wizard.js';
-import { chanOf, CH_LABEL, lockHolder, inputDisplayLabel, pickMeasureInput } from './capture.js';
+import { chanOf, CH_LABEL, lockHolder, inputDisplayLabel, pickMeasureInput, hasMicCal } from './capture.js';
 import { planPanel, reflPanel2, decayPanel, targetPanel, micPanel, loudnessPanel, diagPanel } from './lab2.js';
 import { roomScanPanel } from './lab.js';
 import { applyLookExtras, lookSections, lookExport, lookImport } from './look.js';
@@ -607,7 +607,7 @@ function renderDevices() {
   const two = layoutOf(S) === '2.0';
   const rows = two ? [['spark', '喇叭用的 DAC／音效卡'], ['cm', '多聲道音效卡（2.0 用不到，可留空）']] : [['cm', '多聲道音效卡'], ['spark', '立體聲 DAC']];
   for (const [key, title] of rows) {
-    const s = h('select', {}, h('option', { value: '' }, '— 未指定 —'), ...RT.devices.map(d => h('option', { value: d.guid, selected: S.dev[key] === d.guid ? '' : null }, label(d) + (d.guid === RT.defDev ? '  ★預設' : '') + (d.eapo === false ? '　⚠ 未裝 EQ APO' : ''))));
+    const s = h('select', {}, h('option', { value: '' }, '— 未指定 —'), ...RT.devices.map(d => h('option', { value: d.guid, selected: S.dev[key] === d.guid ? '' : null }, label(d) + (d.guid === RT.defDev ? '  ★預設' : '') + (d.inp ? '　· 也能錄音（若是麥克風的耳機孔，別選）' : '') + (d.eapo === false ? '　⚠ 未裝 EQ APO' : ''))));
     if (S.dev[key] && !RT.devices.some(d => d.guid === S.dev[key])) s.append(h('option', { value: S.dev[key], selected: '' }, '（目前未連接）' + S.dev[key]));
     s.onchange = () => { S.dev[key] = s.value; changed(); renderDevices(); };
     const b = h('button', { class: 'btn', onclick: () => { if (S.dev[key]) post('/api/media', { c: 'setdef', id: S.dev[key] }); } }, '設為預設');
@@ -700,7 +700,7 @@ function buildMeasure() {
   } });
   const selLabel = () => inSel.selectedOptions?.[0]?.dataset?.lbl || inSel.selectedOptions?.[0]?.textContent || '';
   let advBox = h('div', { id: 'micAdvice' });
-  const showAdvice = () => { const nb = inputAdvice(selLabel(), { id: 'micAdvice' }); advBox.replaceWith(nb); advBox = nb; };
+  const showAdvice = () => { const nb = inputAdvice(selLabel(), { id: 'micAdvice', cal: hasMicCal(S.mic.cal, inSel.value || S.mic.deviceId) }); advBox.replaceWith(nb); advBox = nb; };
   const startB = h('button', { class: 'btn primary' }, '開始量測');
   const refB = h('button', { class: 'btn' }, '記錄為參考（播放粉紅噪音時）');
   const pinkB = h('button', { class: 'btn' }, '播放粉紅噪音（左聲道）');
@@ -708,7 +708,7 @@ function buildMeasure() {
   const fillInputs = async () => {
     const ins = (await audio.listInputs()).filter(d => d.deviceId !== 'communications');
     if (!ins.length) return;
-    const named = ins.some(d => d.label), cur = inSel.value || S.mic.deviceId, want = cur && ins.some(d => d.deviceId === cur) ? cur : named ? pickMeasureInput(ins) : '';   // no names yet (no permission): keep the system default
+    const named = ins.some(d => d.label), cur = inSel.value || S.mic.deviceId, want = cur && ins.some(d => d.deviceId === cur) ? cur : named ? pickMeasureInput(ins, S.mic.cal) : '';   // no names yet (no permission): keep the system default
     inSel.innerHTML = ''; inSel.append(h('option', { value: '' }, '預設輸入裝置'), ...ins.map(d => h('option', { value: d.deviceId, 'data-lbl': d.label || '', selected: d.deviceId === want ? '' : null }, inputDisplayLabel(d.label || '麥克風'))));
     if (want && want !== S.mic.deviceId) { S.mic.deviceId = want; saveState(S); }
     chK.set?.(chanOf(S, inSel.value)); showAdvice();
@@ -718,7 +718,7 @@ function buildMeasure() {
     if (RT.rtaOn) { audio.micStop(); RT.rtaOn = false; RT.demoMic = null; startB.textContent = '開始量測'; return; }
     try {
       if (window.__fonoDemo) { const { demoMicFrame } = await import('./demorec.js'); RT.demoMic = { frame: () => demoMicFrame(S, audio.noiseOn()) }; } else
-      { if (!inSel.value) { try { const s = await navigator.mediaDevices.getUserMedia({ audio: true }); s.getTracks().forEach(t => t.stop()); } catch {} await fillInputs(); }   // first run: unlock device names, then pick the measurement mic (Yeti...) instead of the system default
+      { if (!inSel.value) { try { const s = await navigator.mediaDevices.getUserMedia({ audio: true }); s.getTracks().forEach(t => t.stop()); } catch {} await fillInputs(); }   // first run: unlock device names, then pick the best measurement mic
         const id = inSel.value || S.mic.deviceId; await audio.micStart(id, chanOf(S, id), selLabel()); }
       for (const w of audio.micWarnings) toast(w.text, true);
       RT.rtaOn = true; startB.textContent = '停止';
@@ -1034,7 +1034,7 @@ async function buildSettings() {
         backupPanel(extrasEnv), bugReportPanel(extrasEnv),
         speakerNamesPanel(),
         h('div', { class: 'panel' }, h('div', { class: 'ph' }, h('span', { class: 'tag' }, 'D'), h('h2', {}, '聲道對應'), h('span', { class: 'rule' })), mapRow,
-          h('p', { class: 'hint' }, 'Windows 設 7.1 時，多數 USB 7.1 音效卡（如 CM6206）的後方插孔是 SL / SR。若你的實測不同，在這裡改。'))),
+          h('p', { class: 'hint' }, 'Windows 設 7.1 時，多數 USB 7.1 音效卡的後方插孔是 SL / SR。若你的實測不同，在這裡改。'))),
       h('div', { class: 'panel' }, h('div', { class: 'ph' }, h('span', { class: 'tag' }, 'E'), h('h2', {}, '產生的設定檔'), h('span', { class: 'en' }, 'fono_console.txt'), h('span', { class: 'rule' })), preview)));
 }
 

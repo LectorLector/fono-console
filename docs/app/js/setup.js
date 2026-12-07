@@ -257,8 +257,13 @@ function applyGoals() {
   C.saveState(); C.applyFeatures();
 }
 
-const DEV_MULTI = /7\.1|5\.1|USB Sound|CM6206|Multichannel|多聲道/i;
-const DEV_BAD = /HDMI|NVIDIA|AMD|Intel\(R\) Display|顯示器|Monitor|Yeti|Snowball|QuadCast|Microphone|麥克風/i;   // displays, and the headphone jack of a USB microphone
+// Judged by what every device reports, never by brand: channel count (ch, from the Windows mix format), display audio,
+// and whether the same USB device also records (inp: a microphone's headphone jack, or an audio interface).
+const DEV_MULTI_NAME = /7\.1|5\.1|Multichannel|多聲道/i;   // only for an old bridge that does not report ch
+const DEV_DISPLAY = /HDMI|DisplayPort|NVIDIA High Definition|AMD High Definition|Intel\(R\) Display|顯示器|Monitor/i;
+const devText = d => `${d.iface || ''} ${d.name || ''}`;
+const isMulti = d => (d.ch ? d.ch >= 4 : DEV_MULTI_NAME.test(devText(d)));
+const isDisplay = d => DEV_DISPLAY.test(devText(d));
 
 async function autoSetup(btn, prog) {
   btn.disabled = true;
@@ -285,12 +290,12 @@ async function autoSetup(btn, prog) {
     const dv = C.S.dev;
     const picked = [];
     if (!dv.cm && hasRear(C.S)) {
-      const d = devs.find(d => DEV_MULTI.test(`${d.iface || ''} ${d.name || ''}`) && !DEV_BAD.test(`${d.iface || ''} ${d.name || ''}`));
+      const d = devs.find(d => isMulti(d) && !isDisplay(d) && !d.inp) || devs.find(d => isMulti(d) && !isDisplay(d));   // a USB mic's headphone jack can be set to virtual 7.1: real multichannel cards first
       if (d) { dv.cm = d.guid; picked.push('多聲道：' + (d.name || d.guid)); }
     }
     if (!dv.spark) {
-      const ok = d => d.guid !== dv.cm && d.eapo && !DEV_BAD.test(`${d.iface || ''} ${d.name || ''}`);
-      const d = devs.find(d => d.guid === C.RT.defDev && ok(d)) || devs.find(ok);   // the Windows default output first (that is what plays now)
+      const ok = d => d.guid !== dv.cm && d.eapo && !isDisplay(d);
+      const d = devs.find(d => d.guid === C.RT.defDev && ok(d)) || devs.find(d => ok(d) && !d.inp) || devs.find(ok);   // the Windows default output first (that is what plays now); an output of a device that also records (a mic's headphone jack) last
       if (d) { dv.spark = d.guid; picked.push('立體聲 DAC：' + (d.name || d.guid)); }
     }
     if (picked.length) { C.saveState(); C.changed(); }

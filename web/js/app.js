@@ -13,7 +13,7 @@ import { buildLibrary, libraryHooks } from './library.js';
 import { buildPinkMatch } from './pinkmatch.js';
 import { avgAlpha, bandLevelDb } from './pink.js';
 import { buildMeasureWizard, measureMicAvg, measureMicDual, refreshLayout, restoreRoutingSync, routingActive } from './wizard.js';
-import { chanOf, CH_LABEL, lockHolder, inputDisplayLabel } from './capture.js';
+import { chanOf, CH_LABEL, lockHolder, inputDisplayLabel, pickMeasureInput } from './capture.js';
 import { planPanel, reflPanel2, decayPanel, targetPanel, micPanel, loudnessPanel, diagPanel } from './lab2.js';
 import { roomScanPanel } from './lab.js';
 import { applyLookExtras, lookSections, lookExport, lookImport } from './look.js';
@@ -698,17 +698,25 @@ function buildMeasure() {
   const startB = h('button', { class: 'btn primary' }, '開始量測');
   const refB = h('button', { class: 'btn' }, '記錄為參考（播放粉紅噪音時）');
   const pinkB = h('button', { class: 'btn' }, '播放粉紅噪音（左聲道）');
+  /** Fill the input list (also before the first start, so the right microphone can be chosen first). A stored device that is gone (unplugged sound card) falls back to the best measurement input. */
+  const fillInputs = async () => {
+    const ins = (await audio.listInputs()).filter(d => d.deviceId !== 'communications');
+    if (!ins.length) return;
+    const named = ins.some(d => d.label), cur = inSel.value || S.mic.deviceId, want = cur && ins.some(d => d.deviceId === cur) ? cur : named ? pickMeasureInput(ins) : '';   // no names yet (no permission): keep the system default
+    inSel.innerHTML = ''; inSel.append(h('option', { value: '' }, '預設輸入裝置'), ...ins.map(d => h('option', { value: d.deviceId, 'data-lbl': d.label || '', selected: d.deviceId === want ? '' : null }, inputDisplayLabel(d.label || '麥克風'))));
+    if (want && want !== S.mic.deviceId) { S.mic.deviceId = want; saveState(S); }
+    chK.set?.(chanOf(S, inSel.value)); showAdvice();
+  };
+  if (!window.__fonoDemo) fillInputs().catch(() => {});
   startB.onclick = async () => {
     if (RT.rtaOn) { audio.micStop(); RT.rtaOn = false; RT.demoMic = null; startB.textContent = '開始量測'; return; }
     try {
       if (window.__fonoDemo) { const { demoMicFrame } = await import('./demorec.js'); RT.demoMic = { frame: () => demoMicFrame(S, audio.noiseOn()) }; } else
-      { const id = inSel.value || S.mic.deviceId; await audio.micStart(id, chanOf(S, id), selLabel()); }
+      { if (!inSel.value) { try { const s = await navigator.mediaDevices.getUserMedia({ audio: true }); s.getTracks().forEach(t => t.stop()); } catch {} await fillInputs(); }   // first run: unlock device names, then pick the measurement mic (Yeti...) instead of the system default
+        const id = inSel.value || S.mic.deviceId; await audio.micStart(id, chanOf(S, id), selLabel()); }
       for (const w of audio.micWarnings) toast(w.text, true);
       RT.rtaOn = true; startB.textContent = '停止';
-      const ins = await audio.listInputs();
-      const cur = inSel.value;
-      inSel.innerHTML = ''; inSel.append(h('option', { value: '' }, '預設輸入裝置'), ...ins.map(d => h('option', { value: d.deviceId, 'data-lbl': d.label || '', selected: d.deviceId === (cur || S.mic.deviceId) ? '' : null }, inputDisplayLabel(d.label || '麥克風'))));
-      showAdvice();
+      await fillInputs();
     } catch (e) { toast('無法開啟麥克風：' + e.message, true); }
   };
   inSel.onchange = async () => { S.mic.deviceId = inSel.value; saveState(S); showAdvice(); chK.set?.(chanOf(S, inSel.value)); if (RT.rtaOn && !RT.demoMic) { try { await audio.micStart(inSel.value, chanOf(S, inSel.value), selLabel()); } catch (e) { toast('無法開啟麥克風：' + e.message, true); } } };

@@ -28,7 +28,7 @@ import (
 
 const (
 	appName    = "Fono Console"
-	appVersion = "2.12.1"
+	appVersion = "2.12.2"
 )
 
 // listenAddr is fixed unless FONO_ADDR overrides it (used by tests/ui-sweep.mjs so it never attaches to a developer's running instance).
@@ -234,8 +234,12 @@ func isPerm(err error) bool {
 
 // safeJoin keeps writes inside the EAPO config dir.
 func safeJoin(base, rel string) (string, error) {
-	rel = filepath.FromSlash(strings.ReplaceAll(rel, "\\", "/"))
-	if rel == "" || filepath.IsAbs(rel) || strings.Contains(rel, "..") {
+	slash := strings.ReplaceAll(rel, "\\", "/")
+	rel = filepath.FromSlash(slash)
+	// On Windows "/etc/passwd" or "\x" is not IsAbs (no drive) but is rooted, and "C:x" is drive-relative: reject both, and
+	// anything filepath.IsLocal refuses (reserved names such as NUL, COM1).
+	if rel == "" || strings.HasPrefix(slash, "/") || filepath.IsAbs(rel) || filepath.VolumeName(rel) != "" ||
+		strings.Contains(rel, "..") || strings.Contains(rel, ":") || !filepath.IsLocal(rel) {
 		return "", errors.New("bad path")
 	}
 	return filepath.Join(base, rel), nil

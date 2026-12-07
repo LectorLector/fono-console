@@ -1605,3 +1605,21 @@ label.chk { display: inline-flex; align-items: center; gap: 6px; font-size: 12px
 .bug-files code { font: 600 12px var(--font-disp); color: var(--ink); word-break: break-all; }
 .bug-files .sz { color: var(--ink-3); text-align: right; }
 .ll-key[hidden], .dlg[hidden] { display: none; }
+
+/* ---- v2.12.2: narrow windows keep the top bar on one line; no-device banner; Yeti tips ---- */
+.ll-key, .lamp-row > *, .edit-btn, .lang-switch { white-space: nowrap; }
+@media (max-width: 1100px) {
+  .top-mode .tm-d { display: none; }
+  .lamp-row { gap: 8px; }
+}
+@media (max-width: 900px) {
+  .lamp-row { display: none; }
+  .ll-key { margin-right: 4px; }
+}
+.wiz-grid .wiz-nodev, .wiz-grid .in-advice { grid-column: 1 / -1; }
+.wiz-nodev { display: flex; align-items: center; gap: 12px; font-weight: 500; }
+.wiz-nodev span { flex: 1; }
+.in-advice details.banner summary { cursor: pointer; list-style: none; }
+.in-advice details.banner summary::-webkit-details-marker { display: none; }
+.in-advice details.banner summary b::after { content: ' \25BE'; color: var(--ink-2); font-weight: 400; }
+.in-advice details.banner:not([open]) summary b::after { content: ' \25B8'; }

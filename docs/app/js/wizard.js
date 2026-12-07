@@ -10,7 +10,7 @@ import { symProvider, stereoOf } from './stereo.js';
 import { applyMicCal } from './acoustics.js';
 import { measureMicAveraged, pairedIO, measureAveraged, welchNoise, noiseEquivCurve, curveWindow, snrMask, badRanges, meanSnrCurve, noiseSummary, suggestLevel, ambientVerdict, estimateSeconds } from './avg.js';
 import { fft } from './fft.js';
-import { openMic, driftCorrect, pickChannel, chanOf, micKey, channelHealth, lockBegin, lockEnd, lockHolder, capLevel, WIN_MIC_NOTE, classifyInput, inputDisplayLabel, LOOPBACK_MSG } from './capture.js';
+import { openMic, driftCorrect, pickChannel, chanOf, micKey, channelHealth, lockBegin, lockEnd, lockHolder, capLevel, WIN_MIC_NOTE, classifyInput, inputDisplayLabel, LOOPBACK_MSG, pickMeasureInput, pickPlaybackOutput } from './capture.js';
 import { buildExport } from './export.js';
 import { locale } from './i18n.js';
 import { artReportChart } from './lab2.js';
@@ -37,9 +37,10 @@ async function listDevices() {
   const all = await navigator.mediaDevices.enumerateDevices();
   W.outputs = all.filter(d => d.kind === 'audiooutput' && d.deviceId !== 'communications');
   W.inputs = all.filter(d => d.kind === 'audioinput' && d.deviceId !== 'communications');
-  const pick = (list, re) => (list.find(d => re.test(d.label)) || list.find(d => d.deviceId === 'default') || list[0] || {}).deviceId || '';
-  W.outId = W.outId || C.S.meas.outId || pick(W.outputs, /USB Sound Device|CM6206/i);
-  W.inId = W.inId || C.S.mic.deviceId || pick(W.inputs, /USB Sound Device|CM6206/i);
+  // a remembered device that is gone (USB card unplugged, mic swapped) falls back to the best choice instead of a dead id
+  const live = (list, id) => (id && list.some(d => d.deviceId === id) ? id : '');
+  W.outId = live(W.outputs, W.outId) || live(W.outputs, C.S.meas.outId) || pickPlaybackOutput(W.outputs);
+  W.inId = live(W.inputs, W.inId) || live(W.inputs, C.S.mic.deviceId) || pickMeasureInput(W.inputs);
 }
 
 /** Demo: a synthetic recording (see demorec.js). The first ambient check is loud (air conditioner) so the warning shows; later ones are quiet. */
@@ -132,7 +133,7 @@ function begin(name) {
 function end(name) { W.running = false; lockEnd(name); }
 const LOCK_NAME = { wizard: '一鍵校正', verify: '驗證量測', mic: '麥克風配對', pink: '粉紅噪音比對', art: 'ABC 驗證' };
 export const lockBeginExt = begin, lockEndExt = end;
-if (typeof navigator !== 'undefined' && navigator.mediaDevices?.addEventListener) navigator.mediaDevices.addEventListener('devicechange', () => { if (lockHolder()) W.devChanged = true; });
+if (typeof navigator !== 'undefined' && navigator.mediaDevices?.addEventListener) navigator.mediaDevices.addEventListener('devicechange', () => { if (lockHolder()) { W.devChanged = true; return; } if (C && !W.running && W.step === 'setup') listDevices().then(() => render()).catch(() => {}); });   // USB mic (Yeti) plugged in / out: refresh the lists
 /** After a run: audio devices appeared / vanished meanwhile (USB replug, Spark DAC headphone <-> speaker switch). */
 function devChangeNote() {
   if (!W.devChanged) return;
@@ -606,7 +607,8 @@ function render(msg, waiting, opt = {}) {
     const rise = knob({ label: '低頻抬升', min: 0, max: 6, step: 0.5, def: 2, size: 62, value: S.meas.lfRise, fmt: v => '+' + v + ' dB', onInput: v => { S.meas.lfRise = v; C.saveState(); } });
     box.append(
       h('div', { class: 'wiz-grid' },
-        h('label', { class: 'field' }, h('span', {}, '播放裝置（選多聲道音效卡）'), outSel),
+        (!W.outputs.length || !W.inputs.length || !W.inputs.some(d => d.label)) ? h('div', { class: 'banner warn wiz-nodev', id: 'wizNoDev' }, h('span', {}, '找不到音訊裝置，或瀏覽器還沒拿到麥克風權限（裝置名稱是空白的）。請允許使用麥克風、確認 USB 麥克風已插好，再按「重新偵測」。'), h('button', { class: 'btn', type: 'button', onclick: () => { listDevices().then(() => render()).catch(() => render()); } }, '重新偵測')) : '',
+        h('label', { class: 'field' }, h('span', {}, '播放裝置（接喇叭的音效卡或 DAC；四聲道選多聲道音效卡）'), outSel),
         h('label', { class: 'field' }, h('span', {}, '量測麥克風'), inSel),
         inputAdvice(inLabel(), { id: 'wizInAdvice' }),
         h('div', { class: 'field', id: 'wizMicChan' }, h('span', {}, '麥克風聲道（雙麥克風合併線：左＝一支、右＝另一支；單支麥克風選「混合」）'), chSelK.el),

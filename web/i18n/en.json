@@ -1,5 +1,15 @@
 {
 "strings": {
+ "找不到音訊裝置，或瀏覽器還沒拿到麥克風權限（裝置名稱是空白的）。請允許使用麥克風、確認 USB 麥克風已插好，再按「重新偵測」。": "No audio devices found, or the browser does not have microphone permission yet (device names are blank). Allow microphone access, check that the USB microphone is plugged in, then press Rescan.",
+ "重新偵測": "Rescan",
+ "播放裝置（接喇叭的音效卡或 DAC；四聲道選多聲道音效卡）": "Playback device (the sound card or DAC your speakers are on; for four channels choose the multichannel card)",
+ "偵測到 Yeti USB 麥克風：可以拿來量房間，但它是給人聲用的麥克風，量測前請先把機身設定好。": "Yeti USB microphone detected: it can measure your room, but it is a voice microphone, so set up the microphone itself before measuring.",
+ "背面的收音模式旋鈕轉到「全向」（圓圈圖示），整個量測過程不要再轉；不要用「立體聲」（兩個聲道會不一樣）。": "Turn the pattern knob on the back to omnidirectional (the circle icon) and leave it there for the whole measurement; do not use stereo (the two channels would differ).",
+ "正面的增益旋鈕先轉到約 9～10 點鐘方向，再依量測前的音量檢查微調；機身燈閃紅色代表靜音，按一下讓它恆亮。": "Start with the gain knob at about 9 to 10 o'clock and fine-tune it with the pre-measurement level check; a flashing red light means muted, so press the button until it stays lit.",
+ "麥克風直立放在耳朵高度，印有標誌的那面朝向前方喇叭；每個位置都用同一個方向。": "Stand the microphone upright at ear height with the logo side facing the front speakers, and keep the same direction at every position.",
+ "Windows 錄製裝置「麥克風 (Yeti…)」的格式設 2 聲道 16 位元 48000 Hz，關閉音訊增強；有裝 Logi G HUB 的話，關掉它的麥克風效果（例如 Blue VO!CE）。": "Set the Windows recording device \"Microphone (Yeti...)\" to 2 channel, 16 bit, 48000 Hz and turn off audio enhancements; if Logi G HUB is installed, turn off its microphone effects (for example Blue VO!CE).",
+ "Yeti 本身也有一個「喇叭 (Yeti…)」輸出，那是麥克風上的耳機孔，播放裝置不要選它。": "The Yeti also shows up as a \"Speakers (Yeti...)\" output: that is the headphone jack on the microphone, so do not choose it as the playback device.",
+ "Yeti 沒有校正檔，5 kHz 以上的高頻準度有限；Fono 的自動 EQ 預設只修正 300 Hz 以下的房間共振，影響不大。它和播放裝置用不同的時脈，Fono 會自動修正時脈漂移。": "The Yeti has no calibration file, so treble above about 5 kHz is only approximate; Fono's auto-EQ corrects room resonances below 300 Hz by default, so this matters little. It runs on a different clock from the playback device, and Fono corrects the clock drift automatically.",
  "量測進行中，請等它結束再切換聆聽模式": "A measurement is running: wait for it to finish before switching the listening mode",
  "麥克風聲道": "Mic channel",
  "雙麥克風合併線：左、右各是一支；單支麥克風用「混合」": "Two-mic merge cable: left and right are one mic each; use \"Mix\" for a single mic",
@@ -1024,7 +1034,6 @@
  "⚠ 上次量測沒有完成：": "⚠ The last measurement did not finish: ",
  "掃頻音量": "Sweep level",
  "低頻抬升": "Bass lift",
- "播放裝置（選多聲道音效卡）": "Playback device (choose the multichannel sound card)",
  "量測麥克風": "Measurement microphone",
  "要量的喇叭": "Speakers to measure",
  "麥克風位置數（多點平均更準）": "Number of mic positions (more points average better)",

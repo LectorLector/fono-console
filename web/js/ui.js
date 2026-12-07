@@ -2,7 +2,7 @@
 import { h } from './widgets.js';
 import { t as tl } from './i18n.js';
 import { add as logAdd } from './applog.js';
-import { classifyInput, LOOPBACK_MSG, ARRAY_INTRO, ARRAY_STEPS } from './capture.js';
+import { classifyInput, inputKind, LOOPBACK_MSG, ARRAY_INTRO, ARRAY_STEPS, YETI_INTRO, YETI_STEPS } from './capture.js';
 export { h };
 export const $ = (sel, root = document) => root.querySelector(sel);
 // ================================================================ utils
@@ -79,6 +79,7 @@ export function inputAdvice(label, { id } = {}) {
   const c = classifyInput(label), box = h('div', { class: 'in-advice', ...(id ? { id } : {}) });
   if (c.loopback) box.append(h('div', { class: 'banner bad', role: 'alert' }, LOOPBACK_MSG));
   else if (c.array) box.append(h('div', { class: 'banner warn' }, h('b', {}, ARRAY_INTRO), h('ol', { class: 'wiz-tips' }, ...ARRAY_STEPS.map(x => h('li', {}, x)))));
+  else if (inputKind(label).yeti) box.append(h('details', { class: 'banner info mic-tips', open: '' }, h('summary', {}, h('b', {}, YETI_INTRO)), h('ol', { class: 'wiz-tips' }, ...YETI_STEPS.map(x => h('li', {}, x)))));
   return box;
 }
 

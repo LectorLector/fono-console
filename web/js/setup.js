@@ -258,7 +258,7 @@ function applyGoals() {
 }
 
 const DEV_MULTI = /7\.1|5\.1|USB Sound|CM6206|Multichannel|多聲道/i;
-const DEV_BAD = /HDMI|NVIDIA|AMD|Intel\(R\) Display|顯示器|Monitor/i;
+const DEV_BAD = /HDMI|NVIDIA|AMD|Intel\(R\) Display|顯示器|Monitor|Yeti|Snowball|QuadCast|Microphone|麥克風/i;   // displays, and the headphone jack of a USB microphone
 
 async function autoSetup(btn, prog) {
   btn.disabled = true;
@@ -285,7 +285,7 @@ async function autoSetup(btn, prog) {
     const dv = C.S.dev;
     const picked = [];
     if (!dv.cm && hasRear(C.S)) {
-      const d = devs.find(d => DEV_MULTI.test(`${d.iface || ''} ${d.name || ''}`));
+      const d = devs.find(d => DEV_MULTI.test(`${d.iface || ''} ${d.name || ''}`) && !DEV_BAD.test(`${d.iface || ''} ${d.name || ''}`));
       if (d) { dv.cm = d.guid; picked.push('多聲道：' + (d.name || d.guid)); }
     }
     if (!dv.spark) {

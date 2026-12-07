@@ -17,7 +17,7 @@ func do(h http.Handler, method, url, body string) *httptest.ResponseRecorder {
 
 func TestSafeJoin(t *testing.T) {
 	base := t.TempDir()
-	for _, bad := range []string{"", "..", "../x", "a/../../x", "/etc/passwd", `..\x`} {
+	for _, bad := range []string{"", "..", "../x", "a/../../x", "/etc/passwd", `..\x`, `\etc\passwd`, "C:x", `C:\x`, "//server/share/x"} {
 		if _, err := safeJoin(base, bad); err == nil {
 			t.Errorf("safeJoin accepted %q", bad)
 		}

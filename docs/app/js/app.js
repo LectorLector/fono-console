@@ -1038,6 +1038,19 @@ async function buildSettings() {
       h('div', { class: 'panel' }, h('div', { class: 'ph' }, h('span', { class: 'tag' }, 'E'), h('h2', {}, '產生的設定檔'), h('span', { class: 'en' }, 'fono_console.txt'), h('span', { class: 'rule' })), preview)));
 }
 
+/** Start Spotify sign-in in the default browser and watch for the result (up to 3 minutes); the Fono window stays where it is. */
+export async function spotifyConnect(onDone) {
+  try { await post('/api/spotify/start'); } catch (e) { toast(e.status === 400 ? '先輸入並儲存 Client ID' : '無法開啟 Spotify 登入頁：' + e.message, true); return; }
+  toast('已在瀏覽器打開 Spotify 登入頁，登入並同意後回到這裡');
+  const t0 = Date.now();
+  const tick = async () => {
+    const sp = await api('/api/spotify/status').catch(() => ({}));
+    if (sp.connected) { toast('已連接 Spotify'); onDone?.(); return; }
+    if (Date.now() - t0 < 180000) setTimeout(tick, 2000);
+  };
+  setTimeout(tick, 2000);
+}
+
 function spotifyPanel() {
   const box = h('div', { class: 'panel' }, h('div', { class: 'ph' }, h('span', { class: 'tag' }, 'S'), h('h2', {}, 'Spotify 與 YouTube Music'), h('span', { class: 'rule' })));
   const id = h('input', { type: 'text', placeholder: 'Spotify Client ID（32 碼）', style: 'width:100%' });
@@ -1051,7 +1064,7 @@ function spotifyPanel() {
     h('label', { class: 'field' }, h('span', {}, 'Client ID（在 developer.spotify.com 建立應用後取得，不需要 Client Secret）'), id),
     h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:8px' },
       h('button', { class: 'btn primary', onclick: () => post('/api/spotify/config', { clientId: id.value }).then(() => { toast('已儲存，接著按「連接 Spotify」'); load(); }).catch(() => toast('Client ID 應為 32 碼', true)) }, '儲存 Client ID'),
-      h('button', { class: 'btn', onclick: () => { location.href = '/api/spotify/login'; } }, '連接 Spotify'),
+      h('button', { class: 'btn', onclick: () => spotifyConnect(load) }, '連接 Spotify'),
       h('button', { class: 'btn ghost', onclick: () => post('/api/spotify/logout').then(load) }, '中斷連接'),
       h('button', { class: 'btn ghost', onclick: () => post('/api/open', { url: 'https://developer.spotify.com/dashboard' }) }, '開啟開發者後台')),
     st,
@@ -1302,7 +1315,7 @@ async function pauseOthers(source, exceptId) {
   }
 }
 function ctx() {
-  return { get S() { return S; }, RT, switchLang, saveState: () => saveState(S), saveNow: () => saveState(S, true), applyEapo, syncAll, changed, pauseOthers, appName, goto, applyFeatures, setLayout, look: { SKINS, apply: applyLook }, spotifyPanel, refreshMedia: () => post('/api/media', { c: 'devices' }).catch(() => {}) };
+  return { get S() { return S; }, RT, switchLang, saveState: () => saveState(S), saveNow: () => saveState(S, true), applyEapo, syncAll, changed, pauseOthers, appName, goto, applyFeatures, setLayout, look: { SKINS, apply: applyLook }, spotifyPanel, spotifyConnect, refreshMedia: () => post('/api/media', { c: 'devices' }).catch(() => {}) };
 }
 
 // ================================================================ dashboard (dash.js: free layout, rail, custom pages, widgets)

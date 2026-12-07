@@ -262,7 +262,7 @@ async function refreshStatus() {
   const box = $('#libStatus'); if (!box) return;
   box.innerHTML = '';
   const spChip = L.sp.connected ? h('span', { class: 'svc ok' }, h('i'), 'Spotify 已連接')
-    : L.sp.configured ? h('button', { class: 'btn primary', onclick: () => { location.href = '/api/spotify/login'; } }, '連接 Spotify')
+    : L.sp.configured ? h('button', { class: 'btn primary', onclick: () => C.spotifyConnect?.(refreshStatus) }, '連接 Spotify')
       : h('span', { class: 'svc' }, h('i'), 'Spotify 未設定（到「設定」填 Client ID）');
   const ytChip = L.ytm.running ? h('span', { class: 'svc ok' }, h('i'), 'YouTube Music 已連線')
     : L.ytm.installed ? h('button', { class: 'btn', onclick: async () => { try { await yt.ensure(); refreshStatus(); } catch (e) { toast(e.message, true); } } }, '開啟 YouTube Music')

@@ -130,11 +130,11 @@ func (a *app) spotifyRoutes(mux *http.ServeMux) {
 		sp.save(c)
 		writeJSON(w, 200, map[string]bool{"ok": true})
 	})
-	mux.HandleFunc("/api/spotify/login", func(w http.ResponseWriter, r *http.Request) {
+	// authURL starts a new PKCE sign-in and returns Spotify's authorize URL ("" when no Client ID is set).
+	authURL := func() string {
 		c := sp.load()
 		if c.ClientID == "" {
-			http.Error(w, "Spotify Client ID not set", 400)
-			return
+			return ""
 		}
 		sp.mu.Lock()
 		sp.verifier = randString(48)
@@ -146,7 +146,29 @@ func (a *app) spotifyRoutes(mux *http.ServeMux) {
 			"state": {sp.state}, "scope": {spotifyScopes},
 		}
 		sp.mu.Unlock()
-		http.Redirect(w, r, "https://accounts.spotify.com/authorize?"+q.Encode(), http.StatusFound)
+		return "https://accounts.spotify.com/authorize?" + q.Encode()
+	}
+	mux.HandleFunc("/api/spotify/login", func(w http.ResponseWriter, r *http.Request) {
+		u := authURL()
+		if u == "" {
+			http.Error(w, "Spotify Client ID not set", 400)
+			return
+		}
+		http.Redirect(w, r, u, http.StatusFound)
+	})
+	// Sign in from the default browser, so the Fono window (and an open set-up wizard) never navigates away.
+	mux.HandleFunc("/api/spotify/start", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "POST only", 405)
+			return
+		}
+		u := authURL()
+		if u == "" {
+			errJSON(w, 400, "spotify-no-client", errors.New("Spotify Client ID not set"))
+			return
+		}
+		openExternal(u)
+		writeJSON(w, 200, map[string]bool{"ok": true})
 	})
 	mux.HandleFunc("/api/spotify/callback", func(w http.ResponseWriter, r *http.Request) {
 		sp.mu.Lock()
@@ -161,7 +183,7 @@ func (a *app) spotifyRoutes(mux *http.ServeMux) {
 			msg = "Spotify 連接失敗：" + err.Error()
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		fmt.Fprintf(w, `<!doctype html><meta charset="utf-8"><body style="font-family:sans-serif;background:#141110;color:#eadfce;display:grid;place-items:center;height:100vh"><div>%s，正在返回 Fono Console…</div><script>setTimeout(()=>location.href='/#library',900)</script>`, msg)
+		fmt.Fprintf(w, `<!doctype html><meta charset="utf-8"><body style="font-family:sans-serif;background:#141110;color:#eadfce;display:grid;place-items:center;height:100vh"><div>%s。可以關閉這個分頁，回到 Fono Console。</div><script>setTimeout(()=>window.close(),1500)</script>`, msg)
 	})
 	mux.HandleFunc("/api/spotify/logout", func(w http.ResponseWriter, r *http.Request) {
 		c := sp.load()

@@ -369,7 +369,9 @@ func launchDeviceSelector() error {
 	if _, err := os.Stat(p); err != nil {
 		return errors.New("找不到 Equalizer APO Device Selector")
 	}
-	_, err := runPS("Start-Process -FilePath " + psQuote(p) + " -Verb RunAs")
+	// Equalizer APO's Qt tools find their platform plugin (qt\platforms) relative to the working directory, like its Start-menu
+	// shortcuts do: started from Fono's own folder they fail with "no Qt platform plugin could be initialized".
+	_, err := runPS("Start-Process -FilePath " + psQuote(p) + " -WorkingDirectory " + psQuote(inst) + " -Verb RunAs")
 	return err
 }
 

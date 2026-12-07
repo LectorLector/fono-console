@@ -1,5 +1,9 @@
 {
 "strings": {
+ "先輸入並儲存 Client ID": "Enter and save the Client ID first",
+ "無法開啟 Spotify 登入頁：": "Could not open the Spotify sign-in page: ",
+ "已在瀏覽器打開 Spotify 登入頁，登入並同意後回到這裡": "The Spotify sign-in page is open in your browser; sign in, agree, then come back here",
+ "已連接 Spotify": "Spotify connected",
  "· 也能錄音（若是麥克風的耳機孔，別選）": "· also records (if this is a microphone's headphone jack, don't pick it)",
  "Windows 設 7.1 時，多數 USB 7.1 音效卡的後方插孔是 SL / SR。若你的實測不同，在這裡改。": "With Windows set to 7.1, the rear jacks of most USB 7.1 sound cards are SL / SR. If yours differ, change them here.",
  "這支麥克風沒有載入校正檔：一樣可以量房間（矯正最重要的是低頻共振），量測前先確認下面幾點。": "This microphone has no calibration file loaded. It can still measure the room (the low-frequency room modes matter most); check these points first.",

@@ -274,6 +274,12 @@ export function genConfig(s, ctx = {}) {
     '',
   ];
   const mode = s.room.mode;
+  // bypass (original sound): nothing at all, on every device. Measurement routing and channel identify still work, they are
+  // temporary and the bypass is put back when they end.
+  if (s.ui?.bypass && mode !== 'measure' && mode !== 'identify') {
+    L.push('# Bypass: all Fono processing is off (original sound). Turn it back on in Fono Console.', '', 'Device: all', 'Channel: all', '');
+    return L.join('\n');
+  }
   const cm = (s.dev.cm || '').trim(), sp = (s.dev.spark || '').trim();
   for (const [guid, prof] of Object.entries(s.hp?.profiles || {})) {
     if (!guid || guid === cm || guid === sp || prof.enabled === false) continue;

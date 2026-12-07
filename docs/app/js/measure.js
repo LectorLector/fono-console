@@ -186,6 +186,17 @@ export function autoEQ(curve, o = {}) {
     while (b < G.length - 1 && errAt(b) > mv / 2) b++;
     const bw = Math.max(G[b] - G[a], G[mi] * 0.05);
     filters.push(clampF({ type: 'PK', fc: G[mi], gain: -mv * 0.9, q: G[mi] / bw }));
+    refine();
+  }
+  // Filters that ended up on the same frequency with the same Q (the greedy search found the same residual peak again) are one
+  // filter: merge them (gains add) and refine once more, so the list shows what it really does and frees slots.
+  const merged = [];
+  for (const f of filters) {
+    const m = merged.find(x => Math.abs(Math.log2(x.fc / f.fc)) < 1 / 24 && Math.abs(Math.log(x.q / f.q)) < 0.1);
+    if (m) m.gain = Math.max(opt.maxCut, m.gain + f.gain); else merged.push({ ...f });
+  }
+  if (merged.length < filters.length) { filters.splice(0, filters.length, ...merged); refine(); }
+  function refine() {
     // joint refinement (coordinate descent)
     for (let it = 0; it < 25; it++) {
       let improved = false;

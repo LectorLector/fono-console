@@ -1637,3 +1637,83 @@ label.chk { display: inline-flex; align-items: center; gap: 6px; font-size: 12px
 .banner.dev-eapo { display: flex; align-items: center; gap: 12px; font-weight: 500; margin: 6px 0 10px; }
 .banner.dev-eapo span { flex: 1; }
 @media (prefers-reduced-motion: reduce) { .wiz-adv > summary::before { transition: none; } }
+
+/* ---- v2.14: visual refresh (every skin, both themes) ----
+   Same hardware-panel world; larger type, readable secondary text, calmer spacing, one clear hierarchy per page.
+   Secondary inks are pulled toward the main ink: the skins' --ink-3 sat near 3:1 on their panels. */
+html { --ink-2-src: var(--ink-2); --ink-3-src: var(--ink-3); }
+body {
+  --ink-2: color-mix(in srgb, var(--ink-2-src) 82%, var(--ink));
+  --ink-3: color-mix(in srgb, var(--ink-3-src) 45%, var(--ink-2-src));
+  --gap: 18px;
+  font-size: 14.5px; line-height: 1.55;
+}
+
+/* page frame */
+.page { padding: 26px 32px 40px; }
+.page > * { max-width: 1480px; }
+.page-head { gap: 20px; margin: 0 0 24px; }
+.page-head h1 { font-size: 30px; letter-spacing: .01em; }
+.page-head .sub { font-size: 14.5px; margin-top: 6px; }
+
+/* panels: more air inside, clearer title */
+.panel { padding: 20px 24px 24px; }
+.ph { gap: 14px; margin: 0 0 18px; }
+.ph h2 { font-size: 19px; letter-spacing: .01em; }
+.ph .tag { font-size: 13px; padding: 6px 8px 5px; }
+.ph .en { font-size: 11.5px; }
+.hint { font-size: 13.5px; line-height: 1.65; margin-top: 8px; }
+
+/* sub-page tabs: bigger targets, a readable idle state */
+.tabs { margin-bottom: 22px; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.tab { padding: 12px 20px 13px; font-size: 14.5px; color: var(--ink-2); border-radius: var(--r) var(--r) 0 0; white-space: nowrap; transition: color .15s, background .15s; }
+.tab:hover { color: var(--ink); background: color-mix(in srgb, var(--panel-2) 70%, transparent); }
+.tab.on { background: var(--panel); }
+
+/* controls: 36px targets, one size step up */
+.btn { font-size: 14px; padding: 8px 16px; min-height: 36px; }
+.btn.big { font-size: 16px; padding: 12px 28px; min-height: 48px; }
+.key { font-size: 14px; padding: 8px 15px; min-height: 36px; }
+input[type=text], input[type=number], select, textarea { padding: 8px 11px; min-height: 38px; }
+label.field { font-size: 13.5px; gap: 7px; color: var(--ink-2); }
+label.field > span, .field > span { font-weight: 600; }
+
+/* navigation rail and top bar */
+.rail { gap: 4px; padding: 12px 0; }
+.rail button { padding: 13px 14px 13px 18px; transition: background .15s; }
+.rail button:hover { background: color-mix(in srgb, var(--panel) 55%, transparent); }
+.rail button b { font-size: 16px; }
+.rail button small { font-size: 10.5px; }
+.top-mode .tm-d { font-size: 13.5px; }
+.status-lamp { font-size: 12px; }
+
+/* banners: a full tinted plate instead of a side bar */
+.banner { padding: 13px 16px; gap: 16px; line-height: 1.55; box-shadow: none;
+  background: color-mix(in srgb, var(--accent) 10%, var(--panel)); border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line-2)); }
+.banner.warn { background: color-mix(in srgb, var(--warn) 14%, var(--panel)); border-color: color-mix(in srgb, var(--warn) 60%, var(--line-2)); box-shadow: none; }
+.banner.bad { box-shadow: none; }
+.banner .btn { flex: none; }
+
+/* one-click calibration */
+.wiz-steps { margin-bottom: 20px; padding: 3px; }
+.wiz-step { padding: 10px 8px; font-size: 14px; }
+.wiz-grid { gap: 18px 28px; }
+.wiz-tips { font-size: 13.5px; line-height: 1.75; padding-left: 20px; }
+.wiz-actions { margin-top: 22px; }
+.wiz-adv { margin-top: 18px; }
+
+/* browser surfaces in the palette */
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pages, .tabs + *, textarea { scrollbar-color: var(--line-2) transparent; }
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: 6px; border: 3px solid var(--bg); }
+::-webkit-scrollbar-thumb:hover { background: var(--ink-3); }
+.mono, .readout, .fader-val, .knob-val { font-variant-numeric: tabular-nums; }
+
+@media (max-width: 1100px) {
+  .page { padding: 20px 20px 32px; }
+  .wiz-grid { grid-template-columns: 1fr; }
+}
+.wiz-grid .banner { margin: 0; }
+.wiz-steps { margin-top: 14px; }

@@ -174,7 +174,7 @@ function connectEvents() {
       case 'bt': RT.bt = m.list || []; hpHooks.renderBT(); break;
       case 'art': renderMedia(); break;
       case 'meter': RT.meter = m.p || []; break;
-      case 'devices': RT.devices = m.list || []; RT.defDev = m.def || ''; renderDevices(); renderSampleRate(); hpHooks.renderDevices(); break;
+      case 'devices': RT.devices = m.list || []; RT.defDev = m.def || ''; renderDevices(); renderSampleRate(); hpHooks.renderDevices(); document.dispatchEvent(new CustomEvent('fono-devices')); break;
       case 'init': RT.bridge = m; refreshStatus(); break;
       case 'log': console.debug('[bridge]', m.msg); break;
     }

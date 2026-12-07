@@ -63,7 +63,7 @@ function noteTrack(mic) {
   if (!W.warned.has('winnote')) { W.warned.add('winnote'); wpush('提醒：' + WIN_MIC_NOTE); }
 }
 /** The Windows device (from the bridge's list) that the measurement routing is written for, or null. */
-const roomDev = () => { const g = roomDevice(C.S); return g ? (C.RT.devices || []).find(d => d.guid === g) || { guid: g, missing: true } : null; };
+const roomDev = () => { const g = roomDevice(C.S), list = C.RT.devices || []; return g ? list.find(d => d.guid === g) || { guid: g, missing: list.length > 0, unknown: !list.length } : null; };   // no list yet (bridge still starting): unknown, not missing
 /** Does a browser output label ("喇叭 (USB DAC)") name the same endpoint as a bridge device {name, iface}? */
 const outMatches = (label, d) => !!(label && d && d.iface && label.includes(d.iface) && (!d.name || label.includes(d.name)));
 /** Plain-language problems with the playback side before measuring: no speaker device chosen, not connected, no Equalizer APO on it, or a different device picked in the list. */
@@ -71,6 +71,7 @@ function outputCheck() {
   if (window.__fonoDemo) return null;
   const rd = roomDev(), out = (W.outputs.find(d => d.deviceId === W.outId) || {}).label || '';
   if (!rd) return { text: '還沒指定喇叭用的裝置：到「房間 > 裝置」選你接擴大機的 DAC／音效卡，量測路由才知道要寫在哪裡。', go: true };
+  if (rd.unknown) return null;
   if (rd.missing) return { text: '設定裡指定的喇叭裝置現在沒有連接（可能是拔掉的舊音效卡）：到「房間 > 裝置」改選現在接喇叭的裝置。', go: true };
   const nm = `${rd.name || '喇叭'}${rd.iface ? ' (' + rd.iface + ')' : ''}`;
   if (rd.eapo === false) return { text: `Equalizer APO 沒有裝在「${nm}」上：量測路由與矯正都不會生效。先用 Device Selector 勾選它並重新開機。`, selector: true };
@@ -149,6 +150,7 @@ function begin(name) {
 function end(name) { W.running = false; lockEnd(name); }
 const LOCK_NAME = { wizard: '一鍵校正', verify: '驗證量測', mic: '麥克風配對', pink: '粉紅噪音比對', art: 'ABC 驗證' };
 export const lockBeginExt = begin, lockEndExt = end;
+if (typeof document !== 'undefined') document.addEventListener('fono-devices', () => { if (C && !W.running && W.step === 'setup') render(); });   // the bridge's device list arrives after the first render
 if (typeof navigator !== 'undefined' && navigator.mediaDevices?.addEventListener) navigator.mediaDevices.addEventListener('devicechange', () => { if (lockHolder()) { W.devChanged = true; return; } if (C && !W.running && W.step === 'setup') listDevices().then(() => render()).catch(() => {}); });   // a USB mic plugged in / out: refresh the lists
 /** After a run: audio devices appeared / vanished meanwhile (USB replug, a DAC switching between headphones and speakers). */
 function devChangeNote() {

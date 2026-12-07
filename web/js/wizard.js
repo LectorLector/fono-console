@@ -1,16 +1,16 @@
 // 一鍵校正 (measure every speaker, fit EQ, delays and levels, verify) and FIR phase.
-import { h, $, toast, api, css, drawGraph, inputAdvice } from './ui.js';
+import { h, $, toast, api, post, css, drawGraph, inputAdvice } from './ui.js';
 import { keys, toggle, knob } from './widgets.js';
 import { makeStimulus, analyseRecording, irToCurve, averageCurves, autoEQ, bandLevel, deconvolve } from './measure.js';
 import { smooth, chainDb, encodeWavFloat, schroeder, logGrid } from './dsp.js';
 import { excessPhaseFromIR, excessPhaseFromModel, designFIR, groupDelay } from './fir.js';
-import { SPK, SUBS, ALL_SPK, IR_RATES, alignDelays, activeSpk, mainSpk, subSpk, hasRear, subOf } from './eapo.js';
+import { SPK, SUBS, ALL_SPK, IR_RATES, alignDelays, activeSpk, mainSpk, subSpk, hasRear, subOf, roomDevice } from './eapo.js';
 import { alignSubs } from './subalign.js';
 import { symProvider, stereoOf } from './stereo.js';
 import { applyMicCal } from './acoustics.js';
 import { measureMicAveraged, pairedIO, measureAveraged, welchNoise, noiseEquivCurve, curveWindow, snrMask, badRanges, meanSnrCurve, noiseSummary, suggestLevel, ambientVerdict, estimateSeconds } from './avg.js';
 import { fft } from './fft.js';
-import { openMic, driftCorrect, pickChannel, chanOf, micKey, channelHealth, lockBegin, lockEnd, lockHolder, capLevel, WIN_MIC_NOTE, classifyInput, inputDisplayLabel, LOOPBACK_MSG, pickMeasureInput, pickPlaybackOutput } from './capture.js';
+import { openMic, driftCorrect, pickChannel, chanOf, micKey, channelHealth, lockBegin, lockEnd, lockHolder, capLevel, WIN_MIC_NOTE, classifyInput, inputKind, inputDisplayLabel, LOOPBACK_MSG, pickMeasureInput, pickPlaybackOutput } from './capture.js';
 import { buildExport } from './export.js';
 import { locale } from './i18n.js';
 import { artReportChart } from './lab2.js';
@@ -39,7 +39,8 @@ async function listDevices() {
   W.inputs = all.filter(d => d.kind === 'audioinput' && d.deviceId !== 'communications');
   // a remembered device that is gone (USB card unplugged, mic swapped) falls back to the best choice instead of a dead id
   const live = (list, id) => (id && list.some(d => d.deviceId === id) ? id : '');
-  W.outId = live(W.outputs, W.outId) || live(W.outputs, C.S.meas.outId) || pickPlaybackOutput(W.outputs);
+  const rd = roomDev(), byRoom = rd && W.outputs.find(d => outMatches(d.label, rd));   // the device Fono routes the sweeps on
+  W.outId = live(W.outputs, W.outId) || live(W.outputs, C.S.meas.outId) || byRoom?.deviceId || pickPlaybackOutput(W.outputs);
   W.inId = live(W.inputs, W.inId) || live(W.inputs, C.S.mic.deviceId) || pickMeasureInput(W.inputs);
 }
 
@@ -60,6 +61,21 @@ function noteTrack(mic) {
   W.warned = W.warned || new Set();
   for (const w of mic.warnings) if (!W.warned.has(w.id)) { W.warned.add(w.id); wpush('⚠ ' + w.text); toast(w.text, true); }
   if (!W.warned.has('winnote')) { W.warned.add('winnote'); wpush('提醒：' + WIN_MIC_NOTE); }
+}
+/** The Windows device (from the bridge's list) that the measurement routing is written for, or null. */
+const roomDev = () => { const g = roomDevice(C.S); return g ? (C.RT.devices || []).find(d => d.guid === g) || { guid: g, missing: true } : null; };
+/** Does a browser output label ("喇叭 (FIIO KA13)") name the same endpoint as a bridge device {name, iface}? */
+const outMatches = (label, d) => !!(label && d && d.iface && label.includes(d.iface) && (!d.name || label.includes(d.name)));
+/** Plain-language problems with the playback side before measuring: no speaker device chosen, not connected, no Equalizer APO on it, or a different device picked in the list. */
+function outputCheck() {
+  if (window.__fonoDemo) return null;
+  const rd = roomDev(), out = (W.outputs.find(d => d.deviceId === W.outId) || {}).label || '';
+  if (!rd) return { text: '還沒指定喇叭用的裝置：到「房間 > 裝置」選你接擴大機的 DAC／音效卡，量測路由才知道要寫在哪裡。', go: true };
+  if (rd.missing) return { text: '設定裡指定的喇叭裝置現在沒有連接（可能是拔掉的舊音效卡）：到「房間 > 裝置」改選現在接喇叭的裝置。', go: true };
+  const nm = `${rd.name || '喇叭'}${rd.iface ? ' (' + rd.iface + ')' : ''}`;
+  if (rd.eapo === false) return { text: `Equalizer APO 沒有裝在「${nm}」上：量測路由與矯正都不會生效。先用 Device Selector 勾選它並重新開機。`, selector: true };
+  if (out && rd.iface && !outMatches(out, rd)) return { text: `上面選的播放裝置不是 Fono 設定的喇叭裝置「${nm}」：量測路由只寫在「${nm}」上，請把播放裝置改成它。` };
+  return null;
 }
 const inLabel = () => W.inLabel || (W.inputs.find(d => d.deviceId === W.inId) || {}).label || '';
 /** Wait until the AUDIO clock reaches `t` (immune to throttled timers); gives up after `maxMs` of wall time so a stuck engine is reported, not waited on. */
@@ -607,21 +623,27 @@ function render(msg, waiting, opt = {}) {
     const rise = knob({ label: '低頻抬升', min: 0, max: 6, step: 0.5, def: 2, size: 62, value: S.meas.lfRise, fmt: v => '+' + v + ' dB', onInput: v => { S.meas.lfRise = v; C.saveState(); } });
     box.append(
       h('div', { class: 'wiz-grid' },
+        (() => { const p = outputCheck(); return p ? h('div', { class: 'banner warn wiz-nodev', id: 'wizOutCheck' }, h('span', {}, p.text), p.go ? h('button', { class: 'btn', type: 'button', onclick: () => C.goto?.('room') }, '前往房間頁') : p.selector ? h('button', { class: 'btn', type: 'button', onclick: () => post('/api/eapo/selector').catch(e => toast(e.body?.detail || e.message, true)) }, '開啟 Device Selector') : '') : ''; })(),
         (!W.outputs.length || !W.inputs.length || !W.inputs.some(d => d.label)) ? h('div', { class: 'banner warn wiz-nodev', id: 'wizNoDev' }, h('span', {}, '找不到音訊裝置，或瀏覽器還沒拿到麥克風權限（裝置名稱是空白的）。請允許使用麥克風、確認 USB 麥克風已插好，再按「重新偵測」。'), h('button', { class: 'btn', type: 'button', onclick: () => { listDevices().then(() => render()).catch(() => render()); } }, '重新偵測')) : '',
         h('label', { class: 'field' }, h('span', {}, '播放裝置（接喇叭的音效卡或 DAC；四聲道選多聲道音效卡）'), outSel),
         h('label', { class: 'field' }, h('span', {}, '量測麥克風'), inSel),
         inputAdvice(inLabel(), { id: 'wizInAdvice' }),
-        h('div', { class: 'field', id: 'wizMicChan' }, h('span', {}, '麥克風聲道（雙麥克風合併線：左＝一支、右＝另一支；單支麥克風選「混合」）'), chSelK.el),
-        h('label', { class: 'field' }, h('span', {}, '路由等待（改寫 Equalizer APO 設定後等多久才播）'), settleSel),
         h('div', { class: 'field' }, h('span', {}, '要量的喇叭'), chK),
-        h('div', { class: 'field' }, h('span', {}, '麥克風位置數（多點平均更準）'), posK.el),
-        h('div', { class: 'field' }, h('span', {}, '掃頻次數（每顆喇叭、每個位置；多次平均可壓低噪音）'), swK.el),
-        h('div', { class: 'field' }, h('span', {}, '自動檢查'), chkT.el)),
+        h('div', { class: 'field' }, h('span', {}, '麥克風位置數（多點平均更準）'), posK.el)),
       est,
-      h('p', { class: 'hint', id: 'wizWinNote' }, WIN_MIC_NOTE),
-      h('div', { class: 'knob-row', style: 'margin-top:12px' }, lvl.el, rise.el),
+      // progressive disclosure: the defaults fit almost everyone, so the rarely changed settings fold away (open state remembered)
+      (() => { const d = h('details', { class: 'wiz-adv', id: 'wizAdv', ...(S.ui?.wizAdvOpen ? { open: '' } : {}) },
+        h('summary', {}, '進階設定（一般不用改）'),
+        h('div', { class: 'wiz-grid' },
+          h('div', { class: 'field', id: 'wizMicChan' }, h('span', {}, '麥克風聲道（雙麥克風合併線：左＝一支、右＝另一支；單支麥克風選「混合」）'), chSelK.el),
+          h('label', { class: 'field' }, h('span', {}, '路由等待（改寫 Equalizer APO 設定後等多久才播）'), settleSel),
+          h('div', { class: 'field' }, h('span', {}, '掃頻次數（每顆喇叭、每個位置；多次平均可壓低噪音）'), swK.el),
+          h('div', { class: 'field' }, h('span', {}, '自動檢查'), chkT.el)),
+        h('div', { class: 'knob-row', style: 'margin-top:12px' }, lvl.el, rise.el),
+        h('p', { class: 'hint', id: 'wizWinNote' }, WIN_MIC_NOTE));
+        d.addEventListener('toggle', () => { (S.ui ||= {}).wizAdvOpen = d.open; C.saveState(); }); return d; })(),
       h('ol', { class: 'wiz-tips' },
-        h('li', {}, '麥克風放在耳朵高度、朝天花板，用腳架或書固定。'),
+        h('li', {}, inputKind(inLabel()).yeti ? '麥克風直立放在耳朵高度（Yeti 有標誌的那面朝前方喇叭），用腳架或書固定。' : '麥克風放在耳朵高度、朝天花板，用腳架或書固定。'),
         h('li', {}, '擴大機音量旋鈕放在平常聽的位置，量測期間不要動。'),
         h('li', {}, '每顆喇叭會播一聲短嗶（計時參考，固定由 FL 發出）和約 6 秒的掃頻，依「掃頻次數」重複並平均。'),
         h('li', {}, '開始前會先聽 5 秒環境噪音、用 FL 播 1.5 秒短掃頻檢查音量（可略過）；太吵的頻段不會被 EQ 修正。')),

@@ -28,7 +28,7 @@ import (
 
 const (
 	appName    = "Fono Console"
-	appVersion = "2.12.2"
+	appVersion = "2.13.0"
 )
 
 // listenAddr is fixed unless FONO_ADDR overrides it (used by tests/ui-sweep.mjs so it never attaches to a developer's running instance).
@@ -230,6 +230,16 @@ func errJSON(w http.ResponseWriter, code int, kind string, err error) {
 
 func isPerm(err error) bool {
 	return errors.Is(err, fs.ErrPermission) || (err != nil && strings.Contains(strings.ToLower(err.Error()), "access is denied"))
+}
+
+// demoEapoDir is the sandbox Equalizer APO config dir used by --demo: <data dir>/eapo-config with a stub config.txt.
+func demoEapoDir(dataDir string) string {
+	d := filepath.Join(dataDir, "eapo-config")
+	os.MkdirAll(d, 0o755)
+	if _, err := os.Stat(filepath.Join(d, "config.txt")); err != nil {
+		os.WriteFile(filepath.Join(d, "config.txt"), []byte("Preamp: 0 dB\r\n"), 0o644)
+	}
+	return d
 }
 
 // safeJoin keeps writes inside the EAPO config dir.
@@ -677,6 +687,11 @@ func main() {
 
 	cfgDir, _ := os.UserConfigDir()
 	dataDir := filepath.Join(cfgDir, "FonoConsole")
+	if *demoMode {
+		// --demo on a real Windows PC must never touch the user's settings or the real Equalizer APO config:
+		// it gets its own data dir and a sandbox config dir (an explicit --eapo-dir still wins).
+		dataDir = filepath.Join(cfgDir, "FonoConsole-demo")
+	}
 	os.MkdirAll(dataDir, 0o755)
 	logf, _ := os.OpenFile(filepath.Join(dataDir, "fono.log"), os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
 	if logf != nil {
@@ -688,6 +703,9 @@ func main() {
 	a := &app{hub: newHub(), art: map[string]artItem{}, dataDir: dataDir}
 	a.demo = *demoMode || runtime.GOOS != "windows"
 	a.eapoDir = defaultEapoDir()
+	if *demoMode {
+		a.eapoDir = demoEapoDir(dataDir)
+	}
 	if *eapoDirFl != "" {
 		a.eapoDir = *eapoDirFl
 	}

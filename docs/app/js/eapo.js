@@ -154,7 +154,7 @@ function deviceBody(s, ctx0, role, multi = false) {
   // 2.x / headphones layouts: only the front pair exists; every quad / ART mode collapses to stereo and the rear channels are muted
   if (!rear && !['stereo', 'measure', 'identify'].includes(role) && !(role === 'art' && subs.length)) role = 'stereo';   // 2.1 / 2.2: ART may use the subwoofers as its helpers
   const muteRear = () => { if (multi && !rear) out.push('# rear channels muted (layout ' + layoutOf(s) + ')', 'Channel: all', `Copy: ${m.SL}=0.0 ${m.SR}=0.0`); };
-  const routed = ctx.bm ? [...SPK, ...subs] : SPK;
+  const routed = ctx.bm ? [...SPK, ...subs] : multi ? SPK : ['FL', 'FR'];   // a two-channel DAC has no SL / SR to route to
   if (role === 'identify') {
     const tgt = act.includes(r.identify) ? r.identify : 'FL';
     out.push('# --- channel identify: left input goes only to ' + tgt, 'Channel: all');
@@ -254,6 +254,10 @@ export function latencyInfo(s) {
 
 /** Typical sample rate of the streaming sources (Spotify, YouTube Music). */
 export const SOURCE_RATE = 44100;
+/** One pair of speakers on the stereo DAC (layout 2.0, DAC set to speakers): that DAC is the device to measure and correct. */
+export const stereoRoom = s => layoutOf(s) === '2.0' && !!(s.dev?.spark || '').trim() && s.dev.sparkLoad !== 'headphones';
+/** The Windows device (GUID) whose output the measurement wizard routes: the stereo DAC in a 2.0 layout, else the multichannel card. */
+export const roomDevice = s => (stereoRoom(s) ? s.dev.spark.trim() : (s.dev?.cm || '').trim() || (s.dev?.spark || '').trim());
 /** What to tell the user about the default device's mix format sample rate: 'same' (matches the usual source), 'diff' (Windows resamples every stream), 'norate' (unknown), plus whether Equalizer APO convolution files exist for it. */
 export function rateAdvice(rate) {
   const r = +rate || 0;
@@ -282,6 +286,9 @@ export function genConfig(s, ctx = {}) {
       const hp = s.dev.sparkLoad === 'headphones' ? s.hp?.profiles?.[sp] : null;
       if (hp && hp.enabled !== false) L.push('', `Device: ${sp}`, '# stereo DAC is driving headphones', ...headphoneBody(s, hp, ctx));
       else if (hp) L.push('', `Device: ${sp}`, '# stereo DAC on headphones, profile off', 'Channel: all');
+      // 2.0 layout (one pair, no subs): the stereo DAC IS the speaker system, so it follows the room mode too (measurement
+      // routing, channel identify, ABC collapses to stereo) instead of only ever playing plain stereo
+      else if (stereoRoom(s)) L.push('', `Device: ${sp}`, '# stereo DAC drives the speakers (layout 2.0): room correction and measurement routing', ...deviceBody(s, ctx, mode));
       else L.push('', `Device: ${sp}`, ...deviceBody(s, ctx, 'stereo'));
     }
     if (cm) L.push('', `Device: ${cm}`, ...deviceBody(s, ctx, mode, true));

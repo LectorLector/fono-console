@@ -53,4 +53,18 @@ test('level clamped to 60..83', () => { eq(loudFilters({ on: true, level: 10 }),
 test('headroom is a non-negative reserve and covers the loudness boost', () => {
   for (const lv of [60, 70, 80]) { const s = base(); s.fx.loud = { on: true, level: lv }; s.fx.bass = 6; s.fx.treble = 6; s.fx.eq = Array(10).fill(6); const hr = headroom(s); ok(hr >= 6, 'headroom ' + hr); s.fx.loud.on = false; ok(headroom(s) <= hr, 'loudness adds boost'); }
 });
+suite('2.0 on a stereo DAC (no multichannel card)');
+{
+  const one = mode => { const s = defaultState(); s.dev.cm = ''; s.dev.spark = '{dac-guid}'; s.dev.sparkLoad = 'speakers'; Object.assign(s.room, { layout: '2.0', mode, measureTarget: 'FR', identify: 'FR' }); return s; };
+  const block = (t, g) => t.split('Device: ').find(b => b.startsWith(g)) || '';
+  test('measure mode routes the sweep on the DAC itself', () => {
+    const t = genConfig(one('measure'), {}); validate('m', t);
+    const b = block(t, '{dac-guid}'); ok(/measurement routing: REW left -> FR/.test(b), 'routing on the DAC'); ok(/Copy: L=R R=L/.test(b), b.slice(0, 300)); ok(!/SL=|SR=/.test(b), 'no rear channels on a 2-ch DAC');
+  });
+  test('identify mode on the DAC', () => { const b = block(genConfig(one('identify'), {}), '{dac-guid}'); ok(/channel identify: left input goes only to FR/.test(b)); ok(!/SL=/.test(b)); });
+  test('listening (stereo / quad / art) collapses to the stereo room body', () => { for (const m of ['stereo', 'quadA', 'quadB', 'art']) { const t = genConfig(one(m), {}); validate(m, t); ok(/room: stereo/.test(block(t, '{dac-guid}')), m); } });
+  test('4.0 layout keeps the DAC on plain stereo', () => { const s = one('measure'); s.room.layout = '4.0'; s.dev.cm = '{cm-guid}'; const t = genConfig(s, {}); ok(!/measurement routing/.test(block(t, '{dac-guid}'))); ok(/measurement routing/.test(block(t, '{cm-guid}'))); });
+  test('DAC on headphones never gets room routing', () => { const s = one('measure'); s.dev.sparkLoad = 'headphones'; ok(!/measurement routing/.test(genConfig(s, {}))); });
+}
+
 done('config');

@@ -289,7 +289,8 @@ async function autoSetup(btn, prog) {
       if (d) { dv.cm = d.guid; picked.push('多聲道：' + (d.name || d.guid)); }
     }
     if (!dv.spark) {
-      const d = devs.find(d => d.guid !== dv.cm && d.eapo && !DEV_BAD.test(`${d.iface || ''} ${d.name || ''}`));
+      const ok = d => d.guid !== dv.cm && d.eapo && !DEV_BAD.test(`${d.iface || ''} ${d.name || ''}`);
+      const d = devs.find(d => d.guid === C.RT.defDev && ok(d)) || devs.find(ok);   // the Windows default output first (that is what plays now)
       if (d) { dv.spark = d.guid; picked.push('立體聲 DAC：' + (d.name || d.guid)); }
     }
     if (picked.length) { C.saveState(); C.changed(); }

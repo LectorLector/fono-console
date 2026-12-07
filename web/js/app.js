@@ -1,6 +1,6 @@
 // Fono Console UI.
 import { loadState, saveState, applyPreset, PRESETS } from './state.js';
-import { genConfig, headroom, fxFilters, EQ_BANDS, SPK, ALL_SPK, SUBS, IR_RATES, alignDelays, latencyInfo, rateAdvice, SOURCE_RATE, layoutOf, layoutHasRear, layoutSubs, hasRear, subOf, usedChannels } from './eapo.js';
+import { genConfig, headroom, fxFilters, EQ_BANDS, SPK, ALL_SPK, SUBS, IR_RATES, alignDelays, latencyInfo, rateAdvice, SOURCE_RATE, layoutOf, layoutHasRear, layoutSubs, hasRear, subOf, usedChannels, stereoRoom } from './eapo.js';
 import { stereoOf } from './stereo.js';
 import { stereoPanel } from './stereoui.js';
 import { chainDb, logGrid, parseFilterText, normaliseRewFilters, rewResponseToCurve, parseRewTextCurve, smooth, interpCurve, roomModes, schroeder } from './dsp.js';
@@ -450,7 +450,7 @@ function setMode(id) {
   const prev = S.room.mode;
   S.room.mode = id;
   if (S.dev.autoSwitch && id !== prev) {
-    const target = id === 'stereo' ? S.dev.spark : S.dev.cm;
+    const target = id === 'stereo' || stereoRoom(S) ? S.dev.spark : S.dev.cm;   // 2.0 on the stereo DAC: every mode stays on it
     if (target && target !== RT.defDev && (id === 'stereo' || prev === 'stereo')) post('/api/media', { c: 'setdef', id: target });
   }
   if (id !== 'identify' && id !== 'measure' && audio.noiseOn()) audio.noiseStop();
@@ -569,7 +569,7 @@ function buildRoom() {
     h('div', { class: 'ph' }, h('span', { class: 'tag' }, 'E'), h('h2', {}, '裝置'), h('span', { class: 'rule' })),
     h('div', { id: 'devRows' }),
     toggle({ label: '切換模式時自動切換預設輸出', small: true, value: S.dev.autoSwitch, onInput: v => { S.dev.autoSwitch = v; saveState(S); } }).el,
-    h('p', { class: 'hint' }, '指定後，設定檔會用 Device: 區塊分別套用：立體聲 DAC 永遠只放前方；多聲道音效卡依目前模式。'));
+    h('p', { class: 'hint' }, '指定後，設定檔會用 Device: 區塊分別套用：多聲道音效卡依目前模式；立體聲 DAC 只放前方。2.0 立體聲時，立體聲 DAC 就是喇叭裝置，量測路由與房間矯正都寫在它上面。'));
 
   p.append(h('div', { 'data-eapo-banner': '' }),
     h('div', { class: 'page-head' }, h('div', { class: 'num' }, '04'), h('div', {}, h('h1', {}, '房間'), h('div', { class: 'sub' }, '前後兩對喇叭的模式、矯正、延遲與音量。')), h('div', { class: 'bar' })),
@@ -604,14 +604,20 @@ function renderDevices() {
   const box = $('#devRows'); if (!box) return;
   box.innerHTML = '';
   const label = d => `${d.name || '喇叭'}${d.iface ? ' (' + d.iface + ')' : ''}${d.rate ? ' · ' + fmtFmt(d) : ''}`;
-  for (const [key, title] of [['cm', '多聲道音效卡'], ['spark', '立體聲 DAC']]) {
-    const s = h('select', {}, h('option', { value: '' }, '— 未指定 —'), ...RT.devices.map(d => h('option', { value: d.guid, selected: S.dev[key] === d.guid ? '' : null }, label(d) + (d.guid === RT.defDev ? '  ★預設' : ''))));
+  const two = layoutOf(S) === '2.0';
+  const rows = two ? [['spark', '喇叭用的 DAC／音效卡'], ['cm', '多聲道音效卡（2.0 用不到，可留空）']] : [['cm', '多聲道音效卡'], ['spark', '立體聲 DAC']];
+  for (const [key, title] of rows) {
+    const s = h('select', {}, h('option', { value: '' }, '— 未指定 —'), ...RT.devices.map(d => h('option', { value: d.guid, selected: S.dev[key] === d.guid ? '' : null }, label(d) + (d.guid === RT.defDev ? '  ★預設' : '') + (d.eapo === false ? '　⚠ 未裝 EQ APO' : ''))));
     if (S.dev[key] && !RT.devices.some(d => d.guid === S.dev[key])) s.append(h('option', { value: S.dev[key], selected: '' }, '（目前未連接）' + S.dev[key]));
-    s.onchange = () => { S.dev[key] = s.value; changed(); };
+    s.onchange = () => { S.dev[key] = s.value; changed(); renderDevices(); };
     const b = h('button', { class: 'btn', onclick: () => { if (S.dev[key]) post('/api/media', { c: 'setdef', id: S.dev[key] }); } }, '設為預設');
     if (S.dev[key] && S.dev[key] === RT.defDev) b.disabled = true;
     box.append(h('div', { class: 'dev-row' }, h('b', {}, title), s, b));
+    const cur = RT.devices.find(d => d.guid === S.dev[key]);
+    if (cur && cur.eapo === false) box.append(h('div', { class: 'banner warn dev-eapo' }, h('span', {}, `Equalizer APO 沒有裝在「${label(cur)}」上：音效與房間矯正對它不會生效。按右邊的按鈕，在 Device Selector 勾選它，按 OK 後重新開機。`),
+      h('button', { class: 'btn', type: 'button', onclick: () => post('/api/eapo/selector').then(() => toast('在 Device Selector 勾選裝置後按 OK，再重新開機')).catch(e => toast(e.body?.detail || e.message, true)) }, '開啟 Device Selector')));
   }
+  if (layoutOf(S) === '2.0' && !S.dev.spark && RT.devices.length) box.append(h('p', { class: 'hint', id: 'devPickHint' }, '2.0 立體聲：在「喇叭用的 DAC／音效卡」選你接擴大機的那個裝置，量測與矯正都會用它。'));
   if (!RT.devices.length) box.append(h('p', { class: 'hint' }, '尚未取得裝置清單（需要 Windows）。'));
 }
 
@@ -1138,6 +1144,7 @@ function setLayout(id) {
   else { syncAll(); changed(); }
   saveState(S);
   refreshLayout();
+  renderDevices();   // 2.0 relabels the device rows (the stereo DAC becomes the speaker device)
 }
 function applyFeatures() {
   const f = S.ui.features || {};

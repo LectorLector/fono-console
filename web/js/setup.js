@@ -5,7 +5,7 @@ import { keys } from './widgets.js';
 import { startTour } from './tour.js';
 import { layoutOf, layoutSubs } from './eapo.js';
 import { deviceLabel, foreignLines } from './health.js';
-import { getLang } from './i18n.js';
+import { getLang, t as tl } from './i18n.js';
 
 let C;
 const W = { step: 0, timer: 0, bundled: null, sig: '' };
@@ -45,6 +45,18 @@ function render() {
         ? h('button', { class: 'btn primary big', type: 'button', id: 'setupStart', onclick: () => close(true) }, '開始使用')
         : h('button', { class: 'btn primary big', type: 'button', id: 'setupNext', onclick: () => { W.step++; render(); } }, '下一步'))));
   STEP_UI[cur.id](body);
+}
+
+// What to use: switches whole feature modules (Settings > Advanced has every one of them)
+const GOALS = [
+  { name: '曲庫', feats: ['lib'] }, { name: '混響', feats: ['reverb'] }, { name: '耳機調音', feats: ['hp'] },
+  { name: 'FIR 相位校正', feats: ['fir'] }, { name: '進階量測（REW、底噪、模態）', feats: ['rew', 'noise', 'modes'], opt: true },
+];
+function goalKey(g) {
+  const f = C.S.ui.features, on = () => (g.opt ? g.feats.every(k => f[k] === true) : g.feats.every(k => f[k] !== false));
+  const b = h('button', { class: 'key' + (on() ? ' on' : ''), type: 'button', 'aria-pressed': String(on()) }, g.name);
+  b.onclick = () => { const v = !on(); for (const k of g.feats) f[k] = v; if (layoutOf(C.S) === 'hp') f.hp = true; C.saveState(); C.applyFeatures(); b.classList.toggle('on', on()); b.setAttribute('aria-pressed', String(on())); };
+  return b;
 }
 
 const row = (ok, title, sub, ...actions) => h('div', { class: 'setup-row' + (ok ? ' ok' : '') },
@@ -125,6 +137,12 @@ const STEP_UI = {
       if (d?.pend) list.append(row(false, '重新開機', '剛啟用的輸出要重新開機一次才會生效。可以先完成精靈，之後再重開。'));
       if (!sys.writable) list.append(row(false, '寫入權限', '讓 Fono 可以更新設定。Windows 會問一次，按「是」。', btn('授予', act('/api/eapo/fixperm', '已授予寫入權限'), 'primary')));
       if (foreign) list.append(row(false, '原有的設定', 'config.txt 裡還有不是 Fono 寫的設定，會和 Fono 的調整疊加。會先備份。', btn('備份並清掉', act('/api/eapo/takeover', '已備份並清掉'), 'primary')));
+      const todo = [!sys.writable && ['/api/eapo/fixperm', '授予寫入權限'], foreign && ['/api/eapo/takeover', '備份並清掉原有設定'], d && d.eapo === false && ['/api/eapo/selector', '啟用輸出']].filter(Boolean);
+      if (todo.length > 1) list.prepend(h('div', { class: 'setup-all' }, btn('全部自動處理', async e => {
+        const b = e.currentTarget; b.disabled = true;
+        for (const [path, name] of todo) { try { await post(path); } catch (er) { toast(`${tl(name)}：${er.body?.detail || er.message}`, true); break; } }
+        b.disabled = false; check();
+      }, 'primary big'), h('small', {}, '依序授權、備份原有設定，並打開輸出選擇視窗。')));
       if (d && d.eapo !== false && !d.fxoff && !d.pend && sys.writable && !foreign) list.append(h('p', { class: 'setup-ok', id: 'setupOk' }, '都好了：聲音會經過 Fono。'));
     };
     const check = async () => { await C.refreshSys(); draw(); };
@@ -135,12 +153,16 @@ const STEP_UI = {
 
   done(box) {
     const st = C.chainNow(), x = C.chainText(st), hp = layoutOf(C.S) === 'hp', good = ['ok', 'idle'].includes(st.code);
-    const next = (title, sub, page) => h('button', { class: 'next-card', type: 'button', 'data-next': page, onclick: () => { close(true); C.goto(page); } }, h('b', {}, title), h('small', {}, sub));
+    const next = (title, sub, page, tab) => h('button', { class: 'next-card', type: 'button', 'data-next': tab || page, onclick: () => { close(true); tab ? C.openSettings(tab) : C.goto(page); } }, h('b', {}, title), h('small', {}, sub));
     box.append(row(good, x.t, x.d),
       h('h3', { class: 'setup-h' }, '接下來'),
       h('div', { class: 'next-grid' },
         hp ? next('選耳機型號', '套用這副耳機的頻響校正', 'hp') : next('校正喇叭與房間', '用麥克風量一次，約 5 分鐘', 'measure'),
-        next('調音色', '挑一個預設，或自己轉旋鈕', 'fx')),
+        next('調音色', '挑一個預設，或自己轉旋鈕', 'fx'),
+        next('接上音樂來源', 'Spotify 與 YouTube Music 桌面版', 'settings', 'music'),
+        next('換外觀', '面板、配色、桌布、唱盤', 'settings', 'look')),
+      h('h3', { class: 'setup-h' }, '要用哪些功能'),
+      h('div', { class: 'goal-row' }, ...GOALS.map(goalKey)),
       h('div', { class: 'done-actions' },
         h('button', { class: 'btn ghost', type: 'button', id: 'setupTour', onclick: () => { close(true); startTour(C); } }, '功能導覽'),
         h('a', { class: 'btn ghost', id: 'setupDocs', href: '/guide/', target: '_blank', rel: 'noopener' }, '教學網站')));

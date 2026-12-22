@@ -260,8 +260,8 @@ function place(el) {
   cursor.classList.add('on');
 }
 async function reset() {
-  // the guides show every feature: full view, two speaker pairs
-  try { frame.contentWindow.sessionStorage.setItem('fono-demo-state', JSON.stringify({ dev: { cm: '{demo-multich}', spark: '{demo-dac}' }, room: { layout: '4.0', mode: 'quadA' }, ui: { view: 'full', setupDone: true } })); } catch {}
+  // the guides show every feature: two speaker pairs
+  try { frame.contentWindow.sessionStorage.setItem('fono-demo-state', JSON.stringify({ dev: { cm: '{demo-multich}', spark: '{demo-dac}' }, room: { layout: '4.0', mode: 'quadA' }, ui: { setupDone: true } })); } catch {}
   await new Promise(res => { frame.addEventListener('load', res, { once: true }); frame.contentWindow.location.reload(); });
   await sleep(1300);
 }

@@ -104,7 +104,7 @@ test('OBJ with CRLF, negative and scientific numbers', () => {
 
 suite('state defaults');
 test('every layout/feature default exists and lab features are off', () => {
-  const s = defaultState(); eq(s.room.layout, '2.0'); eq(s.room.mode, 'stereo'); eq(s.ui.view, 'simple'); ok(s.room.art.robust === true);
+  const s = defaultState(); eq(s.room.layout, '2.0'); eq(s.room.mode, 'stereo'); ok(s.room.art.robust === true);
   for (const k of ['rew', 'noise', 'modes', 'art', 'scan', 'refl', 'micpair', 'loud']) ok(s.ui.features[k] === false, k + ' should default off');
   eq(s.fx.loud.on, false); ok(JSON.parse(JSON.stringify(s)).room.layout === '2.0');
 });

@@ -22,7 +22,8 @@ import { createPlayer, playerSections } from './player.js';
 import { dash } from './dash.js';
 import { initI18n, setLang, getLang, setData, t as tl } from './i18n.js';
 import * as applog from './applog.js';
-import { chainStatus, deviceLabel, foreignLines } from './health.js';
+import { initFinder, openFinder } from './finder.js';
+import { activeCommands, chainStatus, deviceLabel, foreignLines } from './health.js';
 import { updatePanel, profilesPanel, backupPanel, bugReportPanel, abKey, checkUpdate, markUpdate } from './extras.js';
 applog.install();
 const LL_TIP = '低延遲模式：略過所有卷積（FIR 相位校正、低頻主動抵消（ABC）、卷積混響），只保留 IIR 的 PEQ 矯正、音量、延遲與重低音分頻。適合看影片、打遊戲、即時監聽。FIR 約 85 ms；ABC 的濾波器長 1 秒。';
@@ -33,7 +34,7 @@ function refreshLL() {
   const txt = L.low ? (L.normalMs > 0 ? `0 ms（關閉卷積；原本 ${ms(L.normalMs)} ms）` : '0 ms') : (L.normalMs > 0 ? `${ms(L.normalMs)} ms - ${[L.firMs > 0 ? `FIR ${ms(L.firMs)} ms` : '', L.artMs > 0 ? `ABC 濾波器 ${L.artLenMs} ms` : ''].filter(Boolean).join(', ')}` : '約 0 ms（沒有用到卷積）');
   const k = $('#llKey');
   if (k) { k.classList.toggle('on', L.low); k.setAttribute('aria-pressed', L.low ? 'true' : 'false'); k.querySelector('small').textContent = L.low ? '0 ms' : L.normalMs > 0 ? `${ms(L.normalMs)} ms` : '≈0 ms'; k.title = tl(LL_TIP) + '\n' + tl('目前延遲') + ': ' + tl(txt); }
-  const q = $('#qLow small'); if (q) q.textContent = txt;
+  const q = $('#qLow small'); if (q) q.textContent = L.low ? '0 ms' : L.normalMs > 0 ? `${ms(L.normalMs)} ms` : '≈0 ms';
   document.querySelectorAll('[data-ll-note]').forEach(el => { el.hidden = !L.low; });
 }
 function changed() { saveState(S); scheduleApply(); refreshStatus(); }
@@ -133,6 +134,7 @@ async function applyEapoInner() {
       if (j.includeAdded) toast('已在 config.txt 加入 Include: fono_console.txt');
     });
     RT.eapo = { ok: true, err: '', at: Date.now() };
+    applog.add('eapo', '設定已寫入 Equalizer APO');
   } catch (e) {
     RT.eapo = { ok: false, err: e.status === 403 ? 'permission' : e.status === 404 ? 'no-eapo' : e.message };
   } finally {
@@ -170,6 +172,7 @@ function refreshStatus() {
   k.querySelector('b').textContent = x.t;
   const dv = k.querySelector('small'); setData(dv, deviceLabel(c.dev)); dv.hidden = !c.dev;
   k.title = tl(x.d);
+  drawSignal(c, x);
   const lr = $('#lampRew'); lr.className = 'status-lamp ' + (RT.rew.ok ? 'ok' : ''); lr.hidden = S.ui.features?.rew !== true;
   const lm = $('#lampMedia'); lm.className = 'status-lamp ' + (RT.media.sessions.length ? 'ok' : RT.bridge.winrt === false ? 'bad' : '');
   $('#topMode').innerHTML = '';
@@ -265,7 +268,7 @@ function buildPlay() {
   const pl = ui.pl = createPlayer({ S, cmd: c => mediaCmd(c) });   // turntable + cassette scenes (player.js)
   const stage = h('div', { class: 'deck-stage' }, pl.stage, bigVu, bigCover, minimal);
   const layoutK = keys({ options: [{ id: 'deck', label: '唱盤' }, { id: 'vu', label: 'VU' }, { id: 'cover', label: '封面' }, { id: 'cassette', label: '卡帶' }, { id: 'minimal', label: '極簡' }], value: S.ui.play, onInput: v => { S.ui.play = v; applyLook(); saveState(S); } });
-  layoutK.el.classList.add('play-layout', 'adv'); ui.layoutK = layoutK;
+  layoutK.el.classList.add('play-layout'); ui.layoutK = layoutK;
   const times = h('div', { class: 'prog-times' }, h('span', { id: 'tCur' }, '0:00'), h('span', { id: 'tDur' }, '0:00'));
   const track = progressTrack();
   const btn = (k, cls = '') => { const b = h('button', { class: 'tbtn ' + cls, type: 'button', 'aria-label': k, html: ICON[k] }); return b; };
@@ -287,11 +290,11 @@ function buildPlay() {
       h('button', { class: 'btn ghost need-lib', onclick: () => goto('lib') }, '曲庫搜尋 →')));
 
   const meters = h('div', { class: 'meters vu', id: 'meters' });
-  const mPanel = h('div', { class: 'panel adv', 'data-pk': 'meter' },
+  const mPanel = h('div', { class: 'panel', 'data-pk': 'meter' },
     h('div', { class: 'ph' }, h('span', { class: 'tag' }, 'B'), h('h2', {}, '輸出電平'), h('span', { class: 'en' }, 'Output meter'), h('span', { class: 'rule' })),
     h('div', { class: 'mbridge' },
       h('div', { class: 'mb-cap' }, h('i'), h('span', {}, 'PEAK'), h('span', { class: 'mb-sc' }, ...['-60', '-40', '-20', '-10', '0'].map(v => h('b', { class: v === '0' ? 'hot' : '' }, v)), h('b', {}, 'dBFS'))),
-      meters), h('p', { class: 'hint', id: 'meterHint' }, '顯示 Windows 預設輸出裝置每個聲道的峰值。'));
+      meters), h('p', { class: 'hint' }, '顯示 Windows 預設輸出裝置每個聲道的峰值。'));
 
   const quick = h('div', { class: 'quick' });
   // bypass: Equalizer APO keeps running when Fono is closed, so "everything off" must be one press away (genConfig writes an empty config)
@@ -304,23 +307,72 @@ function buildPlay() {
   qHaf.el.classList.add('need4');
   const qLow = toggle({ label: '低延遲', sub: '0 ms', value: !!S.ui.lowLatency, onInput: v => setLowLatency(v) });
   qLow.el.title = LL_TIP; qLow.el.id = 'qLow';
-  qHaf.el.classList.add('adv'); qLow.el.classList.add('adv');
   quick.append(qFx.el, qCorr.el, qRev.el, qByp.el, qHaf.el, qLow.el);
   ui.quick = { qByp, qFx, qCorr, qRev, qHaf, qLow };
   const modeKeys = keys({ options: MODES.slice(0, 3).map(m => ({ id: m.id, label: m.label })), value: S.room.mode, onInput: v => setMode(v) });
   ui.playMode = modeKeys;
+  // the everyday tone knobs, the same parameters as on the Effects page (syncAll keeps both in step)
+  const F = S.fx, dB = v => sgn(v);
+  const tk = (label, k, o) => { const [obj, key] = k; return knob({ size: 62, label, value: obj[key], onInput: v => { obj[key] = v; F.preset = 'custom'; if (key === 'wet' && (v > 0) !== F.rev.on) { F.rev.on = v > 0; qRev.set(F.rev.on); } if (!F.on) { F.on = true; qFx.set(true); } drawFxCurve(); changed(); }, ...o }); };
+  const T = ui.tone = {
+    bass: tk('低音', [F, 'bass'], { min: -12, max: 12, step: 0.5, bipolar: true, fmt: dB, unit: ' dB' }), presence: tk('臨場', [F, 'presence'], { min: -8, max: 8, step: 0.5, bipolar: true, fmt: dB, unit: ' dB' }),
+    treble: tk('高音', [F, 'treble'], { min: -12, max: 12, step: 0.5, bipolar: true, fmt: dB, unit: ' dB' }), width: tk('寬度', [F, 'width'], { min: 0, max: 2, step: 0.01, def: 1, bipolar: true, center: 1, fmt: v => Math.round(v * 100) + '%' }),
+    wet: tk('混響量', [F.rev, 'wet'], { min: 0, max: 0.6, step: 0.01, def: 0.18, fmt: v => Math.round(v * 100) + '%' }) };
+  T.wet.el.classList.add('need-rev');
   const qPanel = h('div', { class: 'panel', 'data-pk': 'quick' },
-    h('div', { class: 'ph' }, h('span', { class: 'tag' }, 'C'), h('h2', {}, '聲音'), h('span', { class: 'rule' })),
-    presetKeys(), h('div', { class: 'need4 q-mode' }, modeKeys.el), quick);
+    h('div', { class: 'ph' }, h('span', { class: 'tag' }, 'C'), h('h2', {}, '聲音'), h('span', { class: 'en' }, 'Tone'), h('span', { class: 'rule' }), h('button', { class: 'btn ghost', type: 'button', onclick: () => goto('fx') }, '全部音效 →')),
+    presetKeys(), h('div', { class: 'need4 q-mode' }, modeKeys.el),
+    h('div', { class: 'q-tone' }, h('div', { class: 'knob-row' }, ...Object.values(T).map(x => x.el)), h('canvas', { class: 'curve', 'data-fxcurve': '', role: 'img', 'aria-label': '目前的等化曲線' })), quick);
 
   const inst = RT.sys?.platform === 'windows' && !RT.sys?.installed
     ? h('div', { class: 'banner' }, '第一次使用：把 Fono Console 安裝到這台電腦（建立開始選單與桌面捷徑）。',
         h('button', { class: 'btn', onclick: e => post('/api/install').then(() => { e.target.closest('.banner').remove(); toast('已安裝，之後從開始選單開啟 Fono Console'); }).catch(err => toast('安裝失敗：' + (err.body?.detail || err.message), true)) }, '安裝'))
     : null;
   p.append(...(inst ? [inst] : []), h('div', { 'data-eapo-banner': '' }),
-    h('div', { class: 'play-grid' }, deck, h('div', { class: 'info' }, card, qPanel, mPanel)));
+    h('div', { class: 'play-grid' }, h('div', { class: 'info' }, deck, mPanel), h('div', { class: 'info' }, card, qPanel, signalPanel())));
   ui.play = { mTitle, mArtist, mBars, track, bPlay, bPrev, bNext, src, bigCover };
 }
+
+// ---- signal chain readout: what the sound goes through right now, and the last things the console did
+const SIG_ROWS = [['out', '輸出'], ['state', '處理狀態'], ['rate', '輸出取樣率'], ['mode', '模式'], ['corr', '房間矯正'], ['hp', '耳機校正'], ['lat', '延遲'], ['head', '削波預留'], ['peak', '即時峰值'], ['cfg', '作用指令']];
+function signalPanel() {
+  const dl = h('div', { class: 'sig-rows' });
+  ui.sig = {};
+  for (const [id, label] of SIG_ROWS) { const v = ui.sig[id] = h('b', { 'data-sig': id }, '—'); dl.append(h('div', { class: 'sig-row' }, h('span', {}, label), v)); }
+  ui.sigLog = h('div', { class: 'sig-log', id: 'sigLog', role: 'log', 'aria-label': '最近的動作' });
+  applog.onAdd(() => { clearTimeout(ui.sigT); ui.sigT = setTimeout(drawSigLog, 120); });
+  setTimeout(drawSigLog, 0);
+  ui.sigCfg = h('div', { class: 'sig-cfg', id: 'sigCfg', tabindex: '0', role: 'group', 'aria-label': '目前作用中的 Equalizer APO 指令' });
+  return h('div', { class: 'panel', 'data-pk': 'signal', id: 'signalPanel' },
+    h('div', { class: 'ph' }, h('span', { class: 'tag' }, 'D'), h('h2', {}, '訊號鏈'), h('span', { class: 'en' }, 'Signal'), h('span', { class: 'rule' }), h('button', { class: 'btn ghost', type: 'button', onclick: () => openSettings('sound') }, '裝置設定 →')),
+    h('div', { class: 'sig-lcd' }, dl, ui.sigLog, h('div', { class: 'sig-cfg-wrap' }, ui.sigCfg)));
+}
+function drawSigLog() {
+  const box = ui.sigLog; if (!box) return;
+  const p2 = n => String(n).padStart(2, '0');
+  const rows = applog.entries().filter(e => ['toast', 'eapo'].includes(e.src)).slice(-3);
+  box.innerHTML = '';
+  if (!rows.length) box.append(h('div', {}, h('i', {}, '>'), h('span', {}, '等待操作')));
+  for (const e of rows) { const d = new Date(e.t); box.append(h('div', { class: e.level === 'info' ? '' : 'bad' }, h('i', {}, `${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`), h('span', {}, e.text))); }
+}
+function drawSignal(c, x) {
+  const g = ui.sig; if (!g) return;
+  const set = (k, v, lv = '') => { if (g[k].textContent !== v) g[k].textContent = v; g[k].className = lv; };
+  const d = RT.devices.find(q => q.guid === RT.defDev), L = latencyInfo(S), hr = headroom(S), prof = S.hp.profiles[RT.defDev];
+  setData(g.out, deviceLabel(d), '—');
+  set('state', x.t, c.level === 'ok' ? 'good' : c.level === 'bad' ? 'bad' : 'warn');
+  set('rate', d?.rate ? fmtFmt(d) : '—');
+  set('mode', modeInfo(S.room.mode).name);
+  const cor = usedSpeakers().filter(k => S.room.ch[k]?.corr?.filters?.length).map(k => `${k} ${S.room.ch[k].corr.filters.length}`);
+  set('corr', !cor.length ? '尚未量測' : S.room.correction ? cor.join(' · ') : '關閉', cor.length && !S.room.correction ? 'warn' : '');
+  if (prof?.autoeq) setData(g.hp, prof.autoeq.title); else { g.hp.removeAttribute('data-i18n-skip'); set('hp', '未設定'); }
+  set('lat', L.low ? '0 ms' : L.normalMs > 0 ? `${Math.round(L.normalMs)} ms` : '≈0 ms');
+  set('head', `${hr.toFixed(1)} dB`);
+  const cmd = activeCommands(RT.lastConfig, RT.defDev), n = cmd.length, key = cmd.join('\n');   // what really acts on the output that plays now
+  if (ui.sigCfg.dataset.k !== key) { ui.sigCfg.dataset.k = key; ui.sigCfg.innerHTML = ''; ui.sigCfg.append(...(n ? cmd.map(l => h('div', { 'data-i18n-skip': '' }, l)) : [h('div', {}, '沒有作用中的指令：聲音原樣通過')])); }
+  set('cfg', RT.eapo.ok ? `${n} 條指令 · ${new Date(RT.eapo.at || Date.now()).toTimeString().slice(0, 8)}` : '尚未寫入', RT.eapo.ok ? '' : 'warn');
+}
+const usedSpeakers = () => ALL_SPK.filter(k => (k[0] === 'F') || (k[0] === 'S' && k[1] !== 'W' && hasRear(S)) || (k === 'SW1' && layoutSubs(layoutOf(S)) > 0) || (k === 'SW2' && layoutSubs(layoutOf(S)) > 1));
 
 function artUrl(s) { return s?.art ? (window.__fonoArt?.[s.art] || `/api/art/${encodeURIComponent(s.art)}`) : ''; }
 
@@ -382,6 +434,7 @@ function renderMeters() {
   const raw = Array.from({ length: n }, (_, i) => (p[i] > 0 ? 20 * Math.log10(p[i]) : -60));
   raw.forEach((db, i) => { const cur = RT.meterPeak[i]; RT.meterPeak[i] = db > cur ? cur + (db - cur) * 0.45 : cur + (db - cur) * 0.12; });
   ui.pl.meters({ side: box, big: $('#bigVu'), names, used: new Set(usedChannels(S)), smooth: RT.meterPeak, raw });
+  if (ui.sig) { const top = Math.max(...RT.meterPeak), t = top > -59.5 ? `${top.toFixed(1)} dBFS` : '−∞ dBFS'; if (ui.sig.peak.textContent !== t) { ui.sig.peak.textContent = t; ui.sig.peak.className = top > -0.3 ? 'bad' : ''; } }
   if (S.ui.play === 'minimal' && ui.play) ui.play.mBars.forEach((b, i) => { const db = RT.meterPeak[i] ?? -60; b.querySelector('i').style.width = Math.max(0, Math.min(100, (db + 60) / 60 * 100)).toFixed(1) + '%'; });
 }
 
@@ -417,7 +470,6 @@ function buildFx() {
 
   const power = toggle({ label: '音效總開關', sub: '關閉＝只保留房間矯正', value: F.on, onInput: v => { F.on = v; changed(); syncAll(); } });
   const auto = toggle({ label: '自動防削波', sub: '依 EQ 提升量自動降前級', value: F.autoHeadroom, onInput: v => { F.autoHeadroom = v; changed(); } });
-  auto.el.classList.add('adv');
   const presets = presetKeys();
   const kPre = mk({ label: '前級', min: -24, max: 6, step: 0.5, def: 0, bipolar: true, fmt: v => sgn(v), unit: ' dB' }, P(F, 'preamp'));
   const kBass = mk({ label: '低音', min: -12, max: 12, step: 0.5, def: 0, bipolar: true, fmt: v => sgn(v), unit: ' dB' }, P(F, 'bass'));
@@ -425,8 +477,7 @@ function buildFx() {
   const kTreb = mk({ label: '高音', min: -12, max: 12, step: 0.5, def: 0, bipolar: true, fmt: v => sgn(v), unit: ' dB' }, P(F, 'treble'));
   const kWidth = mk({ label: '寬度', min: 0, max: 2, step: 0.01, def: 1, bipolar: true, center: 1, fmt: v => Math.round(v * 100) + '%' }, P(F, 'width'));
   const kBal = mk({ label: '平衡', min: -1, max: 1, step: 0.01, def: 0, bipolar: true, fmt: v => (Math.abs(v) < 0.005 ? 'C' : (v < 0 ? 'L ' : 'R ') + Math.round(Math.abs(v) * 100)) }, P(F, 'balance'));
-  kPre.el.classList.add('adv'); kBal.el.classList.add('adv');
-  const hr = h('div', { class: 'headroom adv' }, '削波預留', h('b', { id: 'hrVal' }, '0.0 dB'));
+  const hr = h('div', { class: 'headroom' }, '削波預留', h('b', { id: 'hrVal' }, '0.0 dB'));
 
   const top = h('div', { class: 'fx-top' },
     h('div', { class: 'panel power', 'data-pk': 'power' }, h('div', { class: 'ph' }, h('span', { class: 'tag' }, 'A'), h('h2', {}, '總控'), h('span', { class: 'rule' })), power.el, auto.el, hr),
@@ -435,10 +486,10 @@ function buildFx() {
       h('div', { class: 'knob-row' }, kPre.el, kBass.el, kPres.el, kTreb.el, kWidth.el, kBal.el),
       h('p', { class: 'hint' }, '拖曳旋鈕上下調整，按住 Shift 微調，雙擊歸零。所有參數即時寫入 Equalizer APO，作用於 Spotify、YouTube Music 等所有程式。')));
 
-  const curve = h('canvas', { class: 'curve', id: 'fxCurve' });
+  const curve = h('canvas', { class: 'curve', id: 'fxCurve', 'data-fxcurve': '' });
   const faders = h('div', { class: 'faders' });
   ui.eq = EQ_BANDS.map((f, i) => {
-    const fd = fader({ label: f >= 1000 ? f / 1000 + 'k' : String(f), min: -12, max: 12, step: 0.5, value: F.eq[i], height: 170, onInput: v => { F.eq[i] = v; F.preset = 'custom'; drawFxCurve(); syncPresets(); changed(); } });
+    const fd = fader({ label: f >= 1000 ? f / 1000 + 'k' : String(f), min: -12, max: 12, step: 0.5, value: F.eq[i], height: 172, onInput: v => { F.eq[i] = v; F.preset = 'custom'; drawFxCurve(); syncPresets(); changed(); } });
     faders.append(fd.el); return fd;
   });
   const eqPanel = h('div', { class: 'panel eq-wrap', 'data-pk': 'eq' },
@@ -447,13 +498,13 @@ function buildFx() {
     curve, faders);
 
   const R = F.rev;
-  const mr = (o, k) => knob({ ...o, value: R[k], onInput: v => { R[k] = v; F.preset = 'custom'; syncPresets(); changed(); } });
+  const mr = (o, k) => knob({ ...o, value: R[k], onInput: v => { R[k] = v; F.preset = 'custom'; syncPresets(); drawRevCurve(); changed(); } });
   const rOn = toggle({ label: '混響', sub: '以卷積寫入 EQ APO', value: R.on, onInput: v => { R.on = v; changed(); syncAll(); } });
   const rEarly = toggle({ label: '早期反射', small: true, value: R.early, onInput: v => { R.early = v; changed(); } });
-  const kWet = mr({ size: 64, label: '混響量', min: 0, max: 0.6, step: 0.01, def: 0.18, fmt: v => Math.round(v * 100) + '%' }, 'wet');
-  const kRt = mr({ size: 64, label: '空間', min: 0.3, max: 4.5, step: 0.05, def: 1.8, fmt: v => v.toFixed(2) + ' s' }, 'rt60');
-  const kPd = mr({ size: 64, label: '預延遲', min: 0, max: 80, step: 1, def: 18, fmt: v => v.toFixed(0) + ' ms' }, 'predelay');
-  const kDamp = mr({ size: 64, label: '阻尼', min: 0, max: 0.95, step: 0.01, def: 0.45, fmt: v => Math.round(v * 100) + '%' }, 'damping');
+  const kWet = mr({ size: 60, label: '混響量', min: 0, max: 0.6, step: 0.01, def: 0.18, fmt: v => Math.round(v * 100) + '%' }, 'wet');
+  const kRt = mr({ size: 60, label: '空間', min: 0.3, max: 4.5, step: 0.05, def: 1.8, fmt: v => v.toFixed(2) + ' s' }, 'rt60');
+  const kPd = mr({ size: 60, label: '預延遲', min: 0, max: 80, step: 1, def: 18, fmt: v => v.toFixed(0) + ' ms' }, 'predelay');
+  const kDamp = mr({ size: 60, label: '阻尼', min: 0, max: 0.95, step: 0.01, def: 0.45, fmt: v => Math.round(v * 100) + '%' }, 'damping');
   const srcKeys = keys({ options: [{ id: 'gen', label: '生成殘響' }, { id: 'custom', label: '自訂 IR' }], value: R.src, onInput: v => { R.src = v; changed(); syncAll(); } });
   const file = h('input', { type: 'file', accept: '.wav,audio/wav', style: 'display:none' });
   file.onchange = async () => {
@@ -470,19 +521,14 @@ function buildFx() {
     h('div', { style: 'display:flex;gap:16px;align-items:center;flex-wrap:wrap' }, rOn.el, rEarly.el),
     h('div', { class: 'knob-row', style: 'margin-top:12px' }, kWet.el, kRt.el, kPd.el, kDamp.el),
     h('div', { style: 'margin-top:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, srcKeys.el, h('button', { class: 'btn', onclick: () => file.click() }, '載入 WAV…'), file),
-    irName,
+    irName, h('canvas', { class: 'curve rev-curve', id: 'revCurve', role: 'img', 'aria-label': '殘響隨時間衰減的曲線' }),
     h('p', { class: 'hint' }, '自訂 IR 可用 OpenAIR 等真實廳堂的脈衝響應；控制台會自動轉成 44.1 / 48 / 96 / 192 kHz 並加回乾聲。'));
 
-  // simple view: one part at a time (CSS shows the panels of the chosen tab); the full view shows everything
-  const fxTabs = h('div', { class: 'tabs simple-only', role: 'tablist' });
-  const showFx = id => { p.dataset.tab = id; [...fxTabs.children].forEach(b => { const on = b.dataset.t === id; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }); requestAnimationFrame(drawFxCurve); };
-  for (const [id, label] of [['tone', '音色'], ['eq', '等化器'], ['rev', '混響']]) fxTabs.append(h('button', { class: 'tab', type: 'button', role: 'tab', 'data-t': id, onclick: () => showFx(id) }, label));
   p.append(h('div', { 'data-eapo-banner': '' }),
-    h('div', { class: 'page-head' }, h('div', { class: 'num' }, '03'), h('div', {}, h('h1', {}, '音效'), h('div', { class: 'sub' }, '調整音色，對所有程式即時生效。')), h('div', { class: 'bar' })), fxTabs,
+    h('div', { class: 'page-head' }, h('div', { class: 'num' }, '03'), h('div', {}, h('h1', {}, '音效'), h('div', { class: 'sub' }, '調整音色，對所有程式即時生效。')), h('div', { class: 'bar' })),
     top, h('div', { class: 'fx-main' }, eqPanel, revPanel), loudnessPanel({ ...ctx(), redrawFx: () => drawFxCurve() }));
-  showFx(p.dataset.tab || 'tone');
   ui.fx = { power, auto, kPre, kBass, kPres, kTreb, kWidth, kBal, rOn, rEarly, kWet, kRt, kPd, kDamp, srcKeys };
-  new ResizeObserver(() => drawFxCurve()).observe(curve);
+  new ResizeObserver(() => { drawFxCurve(); drawRevCurve(); }).observe(curve);
 }
 
 function syncPresets() {
@@ -490,12 +536,26 @@ function syncPresets() {
   const hv = $('#hrVal'); if (hv) hv.textContent = headroom(S).toFixed(1) + ' dB';
 }
 
+/** Reverb level over time, straight from the knobs: starts after the pre-delay at the wet level and falls 60 dB in the decay time. */
+function drawRevCurve() {
+  const c = $('#revCurve'), s = c && c.offsetParent && setupCanvas(c); if (!s) return;
+  const { g, w, h: H } = s, R = S.fx.rev, gen = R.src !== 'custom', T = Math.max(1, Math.ceil(R.rt60 + R.predelay / 1000)), l = 34, b = 20, t = 8, r = 10;
+  const X = x => l + x / T * (w - l - r), Y = d => t + d / -60 * (H - t - b);
+  g.font = `600 10.5px ${css('--font-disp')}`; g.fillStyle = css('--ink-2'); g.strokeStyle = css('--grid'); g.lineWidth = 1;
+  g.textAlign = 'right'; for (const d of [0, -20, -40, -60]) { g.beginPath(); g.moveTo(l, Y(d)); g.lineTo(w - r, Y(d)); g.stroke(); g.fillText(String(d), l - 5, Y(d) + 4); }
+  g.textAlign = 'center'; for (let x = 0; x <= T; x++) { g.beginPath(); g.moveTo(X(x), t); g.lineTo(X(x), H - b); g.stroke(); g.fillText(x + ' s', Math.min(X(x), w - r - 8), H - 6); }
+  if (!gen || !(R.wet > 0)) return;   // a custom IR has its own decay
+  const x0 = R.predelay / 1000, y0 = Math.max(-60, 20 * Math.log10(R.wet)), x1 = x0 + R.rt60 * (60 + y0) / 60;
+  g.beginPath(); g.moveTo(X(x0), Y(-60)); g.lineTo(X(x0), Y(y0)); g.lineTo(X(x1), Y(-60)); g.closePath();
+  g.globalAlpha = R.on ? .16 : .06; g.fillStyle = css('--accent'); g.fill(); g.globalAlpha = R.on ? 1 : .4; g.strokeStyle = css('--accent'); g.lineWidth = 2; g.stroke(); g.globalAlpha = 1;
+}
+
 const GRID = logGrid(20, 20000, 260);
 function drawFxCurve() {
-  const c = $('#fxCurve'); if (!c) return;
+  const cs = [...document.querySelectorAll('canvas[data-fxcurve]')].filter(c => c.offsetParent); if (!cs.length) return;
   const fl = fxFilters(S.fx);
   const db = Array.from(GRID, f => chainDb(fl, f));
-  drawGraph(c, { dmin: -15, dmax: 15, dstep: 5, zero: true, curves: [{ f: Array.from(GRID), db, color: css('--accent'), width: 2.4, fill: css('--accent') + '22' }],
+  for (const c of cs) drawGraph(c, { dmin: -15, dmax: 15, dstep: c.id ? 5 : 15, zero: true, curves: [{ f: Array.from(GRID), db, color: css('--accent'), width: 2.4, fill: css('--accent') + '22' }],
     points: EQ_BANDS.map((f, i) => ({ f, db: chainDb(fl, f), color: S.fx.eq[i] ? css('--ink') : css('--ink-3') })) });
   syncPresets();
 }
@@ -1068,17 +1128,12 @@ async function buildSettings() {
     : h('p', { class: 'hint' }, '示範模式（非 Windows）：媒體與裝置為模擬資料。');
 
   const ph = (tag, title, en) => h('div', { class: 'ph' }, h('span', { class: 'tag' }, tag), h('h2', {}, title), en ? h('span', { class: 'en' }, en) : null, h('span', { class: 'rule' }));
-  const viewK = keys({ options: [{ id: 'simple', label: '簡易' }, { id: 'full', label: '完整' }], value: S.ui.view === 'full' ? 'full' : 'simple', onInput: setView });
-  viewK.el.id = 'viewKeys';
   // one tab at a time; the panels themselves keep their ids and data-pk
   const TABS = [
-    ['general', '一般', () => [
+    ['sound', '聲音裝置', () => [
       h('div', { class: 'panel setup-cta' }, h('div', {}, h('b', {}, '設定精靈'), h('small', {}, '選你用什麼聽，並確認聲音真的有經過處理。')),
         h('div', { style: 'display:flex;gap:8px' }, h('a', { class: 'btn', href: '/guide/', target: '_blank', rel: 'noopener' }, '教學網站'), h('button', { class: 'btn primary', type: 'button', onclick: () => openSetup(ctx()) }, '開啟精靈'))),
-      h('div', { class: 'panel' }, ph('V', '檢視'), viewK.el, h('p', { class: 'hint keep' }, '簡易：只留每天會用到的。完整：顯示所有參數、量測分頁與房間頁。')),
-      layoutPanel(), updatePanel(extrasEnv), install]],
-    ['look', '外觀', () => [appearancePanel(), dash.settingsPanel()]],
-    ['sound', '聲音裝置', () => [
+      layoutPanel(),
       h('div', { class: 'panel' }, ph('A', '輸出裝置'), h('div', { class: 'dev-rows' })),
       h('div', { class: 'panel' }, ph('B', 'Equalizer APO'), eapoBox,
         h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:12px' },
@@ -1089,33 +1144,51 @@ async function buildSettings() {
           h('button', { class: 'btn ghost', onclick: () => post('/api/open-folder') }, '開啟資料夾')),
         foreignLines(sys.configTxt).length ? h('div', { class: 'banner warn', style: 'margin:12px 0 0' }, h('span', {}, 'config.txt 裡還有不是 Fono 寫的設定，會和 Fono 的調整疊加。按「接管」會先備份再清掉。')) : null),
       h('div', { class: 'panel', 'data-pk': 'samplerate' }, ph('R', '取樣率對齊', 'Sample rate'), h('div', { id: 'rateBody' }))]],
-    ['music', '音樂來源', () => [spotifyPanel()]],
-    ['data', '備份與回報', () => [profilesPanel(extrasEnv), backupPanel(extrasEnv), bugReportPanel(extrasEnv)]],
+    ['look', '外觀', () => [appearancePanel(), dash.settingsPanel()]],
+    ['data', '音樂與備份', () => [spotifyPanel(), ytmPanel(), updatePanel(extrasEnv), install, profilesPanel(extrasEnv), backupPanel(extrasEnv), bugReportPanel(extrasEnv)]],
     ['adv', '進階', () => [featuresPanel(), speakerNamesPanel(),
       h('div', { class: 'panel' }, ph('D', '聲道對應'), mapRow, h('p', { class: 'hint' }, 'Windows 設 7.1 時，多數 USB 7.1 音效卡的後方插孔是 SL / SR。若你的實測不同，在這裡改。')),
       h('div', { class: 'panel' }, ph('C', 'REW'),
         h('div', { style: 'display:grid;gap:10px' }, h('label', { class: 'field' }, h('span', {}, 'API 埠（預設 4735）'), port), h('label', { class: 'field' }, h('span', {}, 'roomeqwizard.exe 路徑（留空用預設位置）'), exe)),
         h('p', { class: 'hint' }, 'REW 5.20.14 以上支援 API。讀取量測與濾波器免費；由 API 觸發掃頻需要 REW Pro。')),
-      h('div', { class: 'panel' }, ph('E', '產生的設定檔', 'fono_console.txt'), preview)]],
+      h('div', { class: 'panel' }, ph('E', '產生的設定檔', 'fono_console.txt'), preview), RT.sys?.platform === 'windows' || RT.sys?.demo ? chromePanel() : null]],
   ];
   const bar = h('div', { class: 'tabs', role: 'tablist' }), panes = {};
-  const show = id => { if (id === 'adv' && !RT.chromeAsked) { RT.chromeAsked = true; api('/api/setup/status').then(st => { if (st.chrome?.policy && !RT.sys?.demo) panes.adv.append(chromePanel()); }).catch(() => {}); } RT.stab = id; for (const b of bar.children) { const on = b.dataset.t === id; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); } for (const k in panes) panes[k].hidden = k !== id; };
+  const show = id => { RT.stab = id; for (const b of bar.children) { const on = b.dataset.t === id; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); } for (const k in panes) panes[k].hidden = k !== id; };
   for (const [id, label, make] of TABS) {
     bar.append(h('button', { class: 'tab', type: 'button', role: 'tab', 'data-t': id, onclick: () => show(id) }, label));
     panes[id] = h('div', { class: 'set-pane', 'data-st': id }, ...make().filter(Boolean));
   }
   p.append(h('div', { class: 'page-head' }, h('div', { class: 'num' }, '07'), h('div', {}, h('h1', {}, '設定'), h('div', { class: 'sub' }, `Fono Console ${sys.version || ''}`)), h('div', { class: 'bar' })),
     bar, ...Object.values(panes));
-  show(panes[RT.stab] ? RT.stab : 'general');
+  show(panes[RT.stab] ? RT.stab : 'sound');
   renderDevices(); foldHints(p);
 }
-function openSettings(tab) { RT.stab = tab; goto('settings'); $(`#page-settings .tab[data-t="${tab}"]`)?.click(); }
+function openSettings(tab) { if (tab === 'music') tab = 'data'; RT.stab = tab; goto('settings'); $(`#page-settings .tab[data-t="${tab}"]`)?.click(); }
 
-/** Only when an earlier version switched these Chrome policies on: a way to take them back. */
+/** Optional: Chrome's own memory saver as user policies (off unless switched on here). */
 function chromePanel() {
-  const box = h('div', { class: 'panel' }, h('div', { class: 'ph' }, h('h2', {}, 'Chrome 省記憶體政策'), h('span', { class: 'rule' })),
-    h('p', { class: 'hint keep' }, '這台電腦的 Chrome 有省記憶體的使用者政策，可能是舊版 Fono 的設定精靈開的。和聲音無關，不需要可以移除。'),
-    h('button', { class: 'btn', type: 'button', onclick: () => post('/api/setup/chrome', { on: false }).then(() => { box.remove(); toast('已移除，重開 Chrome 生效'); }).catch(e => toast(e.message, true)) }, '移除'));
+  const t = toggle({ label: 'Chrome 省記憶體', sub: '關閉背景執行、開啟記憶體節省（目前使用者的政策，可隨時關掉）', value: false,
+    onInput: v => post('/api/setup/chrome', { on: v }).then(() => toast(v ? '已套用，重開 Chrome 生效' : '已移除，重開 Chrome 生效')).catch(e => { t.set(!v); toast(e.message, true); }) });
+  api('/api/setup/status').then(st => t.set(!!st.chrome?.policy)).catch(() => {});
+  return h('div', { class: 'panel', 'data-pk': 'chrome' }, h('div', { class: 'ph' }, h('span', { class: 'tag' }, 'G'), h('h2', {}, 'Chrome 省記憶體政策'), h('span', { class: 'rule' })), t.el);
+}
+/** YouTube Music desktop app: install it, open its local API. Polls only while a download runs. */
+function ytmPanel() {
+  const body = h('div', { class: 'ytm-rows' }), box = h('div', { class: 'panel', 'data-pk': 'ytm' }, h('div', { class: 'ph' }, h('span', { class: 'tag' }, 'Y'), h('h2', {}, 'YouTube Music 桌面版'), h('span', { class: 'rule' })), body);
+  const row = (ok, title, sub, act) => h('div', { class: 'setup-row' + (ok ? ' ok' : '') }, h('i', { class: 'setup-led' }), h('div', {}, h('b', {}, title), h('small', {}, sub)), h('div', { class: 'setup-act' }, act));
+  const fail = e => toast(e.body?.detail || e.message, true);
+  const draw = async () => {
+    const st = (await api('/api/setup/status').catch(() => ({}))).ytm || {}, job = st.job || {}, busy = job.state === 'running';
+    body.innerHTML = '';
+    body.append(
+      row(st.installed, st.installed ? '已安裝' : '尚未安裝', busy ? job.step : job.state === 'error' ? '⚠ ' + job.error : '開源的 pear-desktop（MIT），從 GitHub 下載並比對 SHA-256',
+        st.installed ? null : h('button', { class: 'btn primary', type: 'button', disabled: busy ? '' : null, onclick: () => post('/api/setup/ytm-install').then(draw).catch(fail) }, '下載並安裝')),
+      row(st.api, st.api ? 'API 已開啟' : '開啟 API', '只接受本機連線（127.0.0.1:26538）；第一次搜尋時 YouTube Music 會問你是否允許，按允許',
+        st.api ? null : h('button', { class: 'btn', type: 'button', onclick: () => post('/api/setup/ytm-api').then(() => { toast('已開啟'); draw(); }).catch(fail) }, '開啟 API')));
+    if (busy && box.isConnected) setTimeout(draw, 2000);
+  };
+  draw();
   return box;
 }
 
@@ -1140,7 +1213,7 @@ export async function spotifyConnect(onDone) {
   const t0 = Date.now();
   const tick = async () => {
     const sp = await api('/api/spotify/status').catch(() => ({}));
-    if (sp.connected) { toast('已連接 Spotify'); onDone?.(); checkSources(); return; }
+    if (sp.connected) { toast('已連接 Spotify'); onDone?.(); return; }
     if (Date.now() - t0 < 180000) setTimeout(tick, 2000);
   };
   setTimeout(tick, 2000);
@@ -1261,38 +1334,30 @@ function setLayout(id) {
   refreshLayout();
   renderDevices();   // 2.0 relabels the device rows (the stereo DAC becomes the speaker device)
 }
-/** The library is an empty shell until a source is connected: the simple view only shows it then. */
-async function checkSources() {
-  const [sp, yt] = await Promise.all([api('/api/spotify/status').catch(() => ({})), api('/api/ytm/status').catch(() => ({}))]);
-  RT.libOk = !!(sp.connected || yt.running);
-  applyFeatures();
-}
-function setView(v) { S.ui.view = v === 'full' ? 'full' : 'simple'; saveState(S); applyFeatures(); if (S.page === 'settings') buildSettings(); requestAnimationFrame(() => { drawFxCurve(); drawStripCurves(); drawRew(); drawModes(); }); }
 function applyFeatures() {
-  const f = S.ui.features || {}, simple = S.ui.view !== 'full';
-  document.documentElement.dataset.view = simple ? 'simple' : 'full';
+  const f = S.ui.features || {};
   const hide = (el, off) => el && el.classList.toggle('hidden-feature', !!off);
   // speaker layout (wizard step 「喇叭配置」): hp hides the room + measure pages (data stays), 2.0 hides everything rear-only (CSS .need4)
   const lay = layoutOf(S);
   document.documentElement.dataset.layout = lay;
-  hide(document.querySelector('#rail button[data-page="room"]'), lay === 'hp' || (simple && lay === '2.0'));   // one pair: the wizard sets everything the room page holds
+  hide(document.querySelector('#rail button[data-page="room"]'), lay === 'hp');
   hide(document.querySelector('#rail button[data-page="measure"]'), lay === 'hp');
   if (lay === 'hp') f.hp = true;
   if (lay === 'hp' && (S.page === 'room' || S.page === 'measure')) goto('play');
   if (!layoutHasRear(lay) && ['quadA', 'quadB', ...(layoutSubs(lay) ? [] : ['art'])].includes(S.room.mode)) setTimeout(() => setMode('stereo'), 0);
   if (ui.mkSel && ui.room && ui.selLayout !== lay) { const n = ui.mkSel(); ui.room.sel.el.replaceWith(n.el); ui.room.sel = n; ui.selLayout = lay; n.set(S.room.mode); }
-  const noLib = f.lib === false || (simple && !RT.libOk);
+  const noLib = f.lib === false;
   hide(document.querySelector('#rail button[data-page="lib"]'), noLib);
   document.querySelectorAll('.need-lib').forEach(el => hide(el, noLib));
   hide(document.querySelector('#rail button[data-page="hp"]'), f.hp === false);
   const tabs = document.querySelectorAll('#page-measure .tab');
   const ids = ['auto', 'fir', 'art', 'rew', 'noise', 'modes', 'refl', 'decay', 'mic', 'diag', 'stereo'];
   const tabOff = id => id === 'refl' ? f.refl !== true : id === 'mic' ? f.micpair !== true : id === 'modes' ? (f.modes === false && f.scan !== true) : f[id] === false;   // room scan lives in the modes tab
-  tabs.forEach((t, i) => hide(t, ids[i] !== 'auto' && (simple || tabOff(ids[i]))));
-  hide(document.querySelector('#revPanel'), f.reverb === false);
+  tabs.forEach((t, i) => hide(t, ids[i] !== 'auto' && tabOff(ids[i])));
+  hide(document.querySelector('#revPanel'), f.reverb === false); document.querySelectorAll('.need-rev').forEach(el => hide(el, f.reverb === false));
   hide(document.querySelector('#scanPanel'), f.scan !== true);
   hide(document.querySelector('#planPanel'), f.scan !== true && f.refl !== true);
-  hide(document.querySelector('#targetPanel'), simple || f.target === false);
+  hide(document.querySelector('#targetPanel'), f.target === false);
   hide(document.querySelector('#loudPanel'), f.loud !== true);
   if (f.loud !== true && S.fx.loud?.on) { S.fx.loud.on = false; setTimeout(changed, 0); }   // a hidden panel must not leave an EQ on
   if (document.querySelector(`#rail button[data-page="${CSS.escape(S.page || '')}"]`)?.classList.contains('hidden-feature')) goto('play');
@@ -1340,7 +1405,7 @@ function appearancePanel() {
   };
   const more = h('details', { class: 'more' }, h('summary', {}, '更多外觀：配色、桌布、材質、唱盤與儀表'), acc, ...lookEls, ...playerSections({ S, apply: applyLook, save: () => saveState(S) }),
     h('div', { class: 'accent-row' }, exp, imp, file));
-  more.open = !!RT.moreLook || S.ui.view === 'full'; more.ontoggle = () => { RT.moreLook = more.open; };
+  more.open = RT.moreLook !== false; more.ontoggle = () => { RT.moreLook = more.open; };
   box.append(h('div', { class: 'hp-row', style: 'margin-top:0' }, h('div', { class: 'field' }, h('span', {}, '明暗'), themeK.el), h('div', { class: 'field' }, h('span', {}, '播放頁樣式'), playK.el), h('div', { class: 'field' }, h('span', {}, '語言'), langK.el)), grid, more);
   return box;
 }
@@ -1376,8 +1441,9 @@ function syncAll() {
     u.kPd.set(F.rev.predelay); u.kDamp.set(F.rev.damping); u.srcKeys.set(F.rev.src);
     ui.eq.forEach((fd, i) => fd.set(F.eq[i]));
     const n = $('#irName'); if (n) { n.textContent = F.rev.src === 'custom' ? (F.rev.customName ? '自訂 IR：' : '尚未載入自訂 IR') : ''; if (F.rev.src === 'custom' && F.rev.customName) n.append(h('span', { 'data-i18n-skip': '' }, F.rev.customName)); }
-    drawFxCurve();
+    drawFxCurve(); drawRevCurve();
   }
+  if (ui.tone) { const t = ui.tone; t.bass.set(F.bass); t.presence.set(F.presence); t.treble.set(F.treble); t.width.set(F.width); t.wet.set(F.rev.wet); }
   if (ui.quick) { ui.quick.qByp.set(!!S.ui.bypass); ui.quick.qFx.set(F.on); ui.quick.qCorr.set(R.correction); ui.quick.qRev.set(F.rev.on); ui.quick.qHaf.set(R.hafler); ui.quick.qLow.set(!!S.ui.lowLatency); ui.playMode.set(R.mode); }
   if (ui.room) {
     const u = ui.room;
@@ -1410,11 +1476,10 @@ function goto(page) {
   $('#strip').classList.toggle('on', page !== 'play');
   if (page === 'settings') reloadSys();
   if (page === 'measure') { if (!RT.rewTried && S.ui.features?.rew === true) { RT.rewTried = true; rewRefresh(); } drawRew(); drawModes(); }
-  if (page === 'fx') drawFxCurve();
+  if (page === 'fx' || page === 'play') syncAll();   // the two pages share the tone knobs
   if (page === 'room') drawStripCurves();
   if (page === 'lib') libraryHooks.refreshStatus();
   if (page === 'measure') recheckOutput();
-  if (page === 'play' && S.ui.view !== 'full') checkSources();
   if (page === 'hp') { hpHooks.renderDevices(); hpHooks.renderEditor(); post('/api/media', { c: 'bt' }).catch(() => {}); }
   dash.onGoto(page);
   refreshStatus();
@@ -1430,7 +1495,7 @@ async function pauseOthers(source, exceptId) {
   }
 }
 function ctx() {
-  return { get S() { return S; }, RT, switchLang, saveState: () => saveState(S), saveNow: () => saveState(S, true), applyEapo, syncAll, changed, pauseOthers, appName, goto, openSettings, foldHints, chainNow, chainText, openSelector, fixPerm, refreshSys, applyFeatures, setLayout, look: { SKINS, apply: applyLook }, spotifyPanel, spotifyConnect, refreshMedia: () => post('/api/media', { c: 'devices' }).catch(() => {}) };
+  return { get S() { return S; }, RT, switchLang, saveState: () => saveState(S), saveNow: () => saveState(S, true), applyEapo, syncAll, changed, pauseOthers, appName, goto, openSettings, foldHints, ytmPanel, chainNow, chainText, openSelector, fixPerm, refreshSys, applyFeatures, setLayout, look: { SKINS, apply: applyLook }, spotifyPanel, spotifyConnect, refreshMedia: () => post('/api/media', { c: 'devices' }).catch(() => {}) };
 }
 
 // ================================================================ dashboard (dash.js: free layout, rail, custom pages, widgets)
@@ -1455,7 +1520,7 @@ async function boot() {
   document.documentElement.dataset.theme = S.theme; document.documentElement.dataset.skin = S.ui?.skin || 'mixer';
   try { RT.sys = await api('/api/system'); } catch { RT.sys = {}; }
   buildPlay(); buildStrip(); buildFx(); buildRoom(); buildMeasure(); await buildSettings();
-  { const k = h('button', { class: 'll-key adv', id: 'llKey', type: 'button', 'aria-pressed': 'false' }, h('b', {}, '低延遲'), h('small', {}, '')); k.onclick = () => setLowLatency(!S.ui.lowLatency); const tr = $('.top-right'); tr.insertBefore(k, tr.firstChild); refreshLL(); tr.insertBefore(abKey(extrasEnv), k); }
+  { const k = h('button', { class: 'll-key', id: 'llKey', type: 'button', 'aria-pressed': 'false' }, h('b', {}, '低延遲'), h('small', {}, '')); k.onclick = () => setLowLatency(!S.ui.lowLatency); const tr = $('.top-right'); tr.insertBefore(k, tr.firstChild); refreshLL(); tr.insertBefore(abKey(extrasEnv), k); }
   buildLibrary($('#page-lib'), ctx()); buildHeadphones($('#page-hp'), ctx());
   dash.init(dashEnv());
   const langSw = $('#langSwitch');
@@ -1467,17 +1532,13 @@ async function boot() {
     ['教學網站', () => window.open('/guide/', '_blank', 'noopener')],
     ['設定精靈', () => openSetup(ctx())],
     h('hr'),
-    ...(S.ui.view === 'full' ? [['簡易檢視', () => setView('simple')]] : [
-      [S.ui.lowLatency ? '關閉低延遲' : '低延遲（看影片、遊戲）', () => setLowLatency(!S.ui.lowLatency)],
-      [S.theme === 'dark' ? '淺色' : '深色', () => setTheme(S.theme === 'dark' ? 'light' : 'dark')],
-      ['編輯版面', () => $('#editBtn').click()],
-      ['完整檢視', () => setView('full')]]),
+    ['找功能（Ctrl K）', openFinder],
+    ['編輯版面', () => $('#editBtn').click()],
   ]);
-  $('#chainBtn').onclick = chainMenu;
+  $('#chainBtn').onclick = chainMenu; $('#findBtn').onclick = openFinder; initFinder({ goto, applyFeatures });
   document.querySelectorAll('.page').forEach(foldHints);
   applyLook();
   syncAll();
-  checkSources();
   goto(location.hash === '#library' ? 'lib' : dash.hasPage(S.page) ? S.page : 'play');
   if (location.hash) history.replaceState(null, '', '/');
   connectEvents();

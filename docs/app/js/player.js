@@ -515,6 +515,7 @@ export function createPlayer(env) {
     if (!ro && typeof ResizeObserver === 'function') { ro = new ResizeObserver(fit); ro.observe(host); }
     const w = host.clientWidth; if (!w) return;
     scene.style.setProperty('--k', Math.min(1, w / SW).toFixed(4));
+    host.closest('.deck-stage')?.style.setProperty('--k', Math.min(1, w / SW).toFixed(4));
   };
   addEventListener('resize', fit);
 

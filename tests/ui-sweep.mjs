@@ -159,7 +159,7 @@ const expectNoCjk = async tag => {
 };
 
 // ------------------------------------------------------------ boot
-async function newPage(url, { w = 1360, h = 900, locale = 'zh-TW', cjk = false, view = 'full' } = {}) {
+async function newPage(url, { w = 1360, h = 900, locale = 'zh-TW', cjk = false, flat = true } = {}) {
   if (ctx) await ctx.close();
   ctx = await browser.newContext({ viewport: { width: w, height: h }, acceptDownloads: true, locale });
   if (cjk) await ctx.addInitScript(CJK_RECORDER);
@@ -171,7 +171,7 @@ async function newPage(url, { w = 1360, h = 900, locale = 'zh-TW', cjk = false, 
     wrapped = wrap(real);
     Object.defineProperty(window, 'fetch', { configurable: true, get: () => wrapped, set: v => { real = v; wrapped = wrap(v); } });
   });
-  if (view === 'full') await ctx.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '.set-pane[hidden] { display: grid !important; }'; document.head.append(s); }));
+  if (flat) await ctx.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '.set-pane[hidden] { display: block !important; }'; document.head.append(s); }));
   if (!/[?&]demo/.test(url)) {   // the real page would open the setup wizard on Windows
     const st = await (await fetch(BASE + '/api/state')).json(); (st.ui ||= {}).setupDone = true;
     await fetch(BASE + '/api/state', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(st) });
@@ -186,40 +186,34 @@ async function newPage(url, { w = 1360, h = 900, locale = 'zh-TW', cjk = false, 
   await page.goto(url, { waitUntil: 'load' });
   await page.waitForSelector('#rail button[data-page="play"]');
   await page.waitForTimeout(900);
-  if (view === 'full') await fullView();
 }
-/** The sweep drives the full view (the simple view has its own step), with every settings tab laid out below each other. */
-async function fullView() {
-  if (await page.evaluate(() => document.documentElement.dataset.view) !== 'full') {
-    await page.click('#helpBtn'); await page.locator('.help-menu button', { hasText: /完整檢視|Full view/ }).click(); await page.waitForTimeout(300);
-  }
-}
-
 async function main() {
   startServer(); await waitUp();
   browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
 
   // ================================================================ A. demo backend (mock.js), everything on
-  await newPage(`${BASE}/?demo`, { view: 'simple' });
-  await step('simple view: few controls, one settings tab and one effects tab at a time, status key explains, view switch', async () => {
-    const rail = () => page.locator('#rail button[data-page]:visible').evaluateAll(b => b.map(x => x.dataset.page));
-    expect(!(await rail()).includes('room'), 'room page is hidden for one stereo pair: ' + await rail());
-    for (const sel of ['#topMode', '#editBtn', '#langSwitch', '#themeSwitch', '#llKey']) expect(!(await visible(sel)), sel + ' belongs to the full view');
-    for (const p of await rail()) {
-      await goPage(p); const n = await page.locator(`#page-${p} :is(button, input, select, .knob, .fader):visible`).count();
-      expect(n <= 40, `${p}: ${n} controls in the simple view`); await shot('simple-' + p);
+  await newPage(`${BASE}/?demo`, { w: 1380, h: 900, flat: false });
+  await step('simple to use: dense pages fit one screen, both tone knob sets agree, signal chain, find a control', async () => {
+    await page.waitForSelector('#topMode .tm-v');
+    for (const sel of ['#topMode', '#editBtn', '#langSwitch', '#themeSwitch', '#llKey', '#findBtn', '#chainBtn']) expect(await visible(sel), sel + ' on the top bar');
+    for (const sel of ['.deck', '#meters', '#signalPanel', '#qBypass', '[data-pk="quick"] .knob', '[data-pk="quick"] canvas']) expect(await visible('#page-play ' + sel), 'Play shows ' + sel);
+    for (const p of ['play', 'fx']) {
+      await goPage(p); const [need, have] = await page.evaluate(i => [document.getElementById('page-' + i).scrollHeight, document.querySelector('.pages').clientHeight], p);
+      expect(need <= have + 12, `${p} needs ${need}px, window shows ${have}px`); await shot('dense-' + p);
     }
-    await goPage('settings');
-    for (const t of await page.locator('#page-settings .tab').all()) { await t.click(); expect(await page.locator('#page-settings .set-pane:visible').count() === 1, 'one settings tab at a time'); }
-    await goPage('fx');
-    for (const [t, sel] of [['tone', '.fx-top'], ['eq', '.eq-wrap'], ['rev', '#revPanel']]) {
-      await page.click(`#page-fx .tab[data-t="${t}"]`); expect(await visible('#page-fx ' + sel), `${sel} on tab ${t}`);
-      expect(await page.locator('#page-fx :is(.fx-top, .eq-wrap, #revPanel):visible').count() === 1, 'one effects part at a time');
-    }
-    await page.click('#page-fx .tab[data-t="rev"]'); const key = page.locator('#revPanel .info-key'); expect(!(await visible('#revPanel > .hint.fold')), 'explanation starts folded');
-    await key.click(); expect(await visible('#revPanel > .hint.fold'), 'explanation opens');
+    for (const sel of ['.fx-top', '.eq-wrap', '#revPanel']) expect(await visible('#page-fx ' + sel), 'Effects shows ' + sel);
+    await goPage('play'); const bass = page.locator('[data-pk="quick"] .knob').first(); await bass.focus(); await page.keyboard.press('ArrowUp'); await page.waitForTimeout(700);
+    const v = (await S()).fx.bass; expect(v > 0, 'bass knob on Play: ' + v);
+    expect((await page.locator('#sigCfg').textContent()).includes('Filter'), 'the active commands are listed'); expect((await page.locator('#sigLog').textContent()).length > 8, 'log line');
+    await goPage('fx'); expect(Number(await page.locator('.fx-top .knob').nth(1).getAttribute('aria-valuenow')) === v, 'Effects page shows the same bass');
+    expect(!(await visible('#revPanel > .hint.fold')), 'explanation starts folded'); await page.locator('#revPanel .info-key').click(); expect(await visible('#revPanel > .hint.fold'), 'explanation opens');
     await page.click('#chainBtn'); expect((await page.locator('.help-menu .pm-text').textContent()).length > 5, 'status text'); await page.keyboard.press('Escape');
-    await fullView(); expect((await rail()).includes('room') && await visible('#editBtn'), 'full view shows the rest');
+    // find: closed settings tab, a control on another page, nothing found
+    await page.keyboard.press('Control+k'); await page.fill('#findInput', '備份與重設'); await page.keyboard.press('Enter'); await page.waitForTimeout(900);
+    expect(await visible('#page-settings .set-pane[data-st="data"]') && await page.locator('.found').count() === 1, 'jumps into a closed settings tab');
+    await page.click('#findBtn'); await page.fill('#findInput', '預延遲'); await page.keyboard.press('Enter'); await page.waitForTimeout(250); expect(await visible('#revPanel') && await page.locator('#finder').count() === 0, 'jumps to the reverb knob');
+    await page.click('#findBtn'); await page.fill('#findInput', '後方選項'); expect(await page.locator('.fd-hit').count() === 0, 'rear options are not offered for one stereo pair'); await page.keyboard.press('Escape'); expect(await page.locator('#finder').count() === 0, 'Esc closes');
+    await goPage('settings'); for (const t of await page.locator('#page-settings .tab').all()) { await t.click(); expect(await page.locator('#page-settings .set-pane:visible').count() === 1, 'one settings tab at a time'); }
   });
   await newPage(`${BASE}/?demo`);
   await goPage('settings'); await page.locator('#layoutPanel .keys button.key', { hasText: '4.0' }).click(); await page.waitForTimeout(400);
@@ -831,8 +825,8 @@ async function main() {
     // drag-reorder: grip of the 2nd panel upward
     const panels = page.locator('#page-fx .panel[data-pk]:not(.dash-hide)'); const n = await panels.count();
     if (n >= 3) {
-      const g = panels.nth(2).locator('.dl-grip').first(), gb = await g.boundingBox(), tb = await panels.nth(0).boundingBox();
-      await page.mouse.move(gb.x + gb.width / 2, gb.y + gb.height / 2); await page.mouse.down(); await page.mouse.move(gb.x + 5, tb.y + 10, { steps: 12 }); await page.mouse.up(); await page.waitForTimeout(700);
+      const g = panels.nth(2).locator('.dl-grip').first(), gb = await g.boundingBox(), tb = await panels.nth(1).boundingBox();   // onto the left part of the panel beside it
+      await page.mouse.move(gb.x + gb.width / 2, gb.y + gb.height / 2); await page.mouse.down(); await page.mouse.move(tb.x + 30, tb.y + 60, { steps: 12 }); await page.mouse.up(); await page.waitForTimeout(700);
       L = (await S()).ui.layout.fx; expect(L.order && L.order.length >= 3, 'order not stored: ' + JSON.stringify(L));
     }
     await shot('edit-layout');
@@ -935,7 +929,7 @@ async function main() {
   // ================================================================ first-run setup wizard, per speaker layout
   for (const layout of ['hp', '2.0', '2.1', '2.2', '4.0', '4.2']) {
     await step(`setup wizard (?firstrun) with layout ${layout}: every step renders, layout stored, pages follow`, async () => {
-      await newPage(`${BASE}/?demo&firstrun`, { view: 'simple' });
+      await newPage(`${BASE}/?demo&firstrun`, { flat: false });
       await page.waitForSelector('#setupModal.on', { timeout: 8000 });
       expect(await page.locator('#setupModal .lay-card').count() === 3, 'three cards');
       const card = page.locator(`#setupModal .lay-card[data-front="${layout === 'hp' ? 'hp' : layout[0]}"]`); await card.click(); await page.waitForTimeout(300);
@@ -946,16 +940,16 @@ async function main() {
       }
       await shot('wizard-layout-' + layout.replace('.', ''));
       await page.click('#setupNext'); await page.waitForTimeout(500); expect(await page.locator('#setupChecks .setup-row').count() >= 2, 'checks listed'); await shot('wizard-engine');
-      await page.click('#setupNext'); await page.waitForTimeout(300); expect(await page.locator('#setupModal .next-card').count() === 2, 'next steps');
+      await page.click('#setupNext'); await page.waitForTimeout(300); expect(await page.locator('#setupModal .next-card').count() === 4 && await page.locator('#setupModal .goal-row .key').count() === 5, 'next steps and feature keys');
       await page.locator('#setupStart').click(); await page.waitForTimeout(900);
       expect(await page.locator('#setupModal.on').count() === 0, 'wizard did not close');
       const st = await S(); expect(st.room.layout === layout && st.ui.setupDone === true, `state: layout ${st.room.layout}, setupDone ${st.ui.setupDone}`);
-      const roomVisible = await visible('#rail button[data-page="room"]'); expect(roomVisible === !['hp', '2.0'].includes(layout), `room page visibility ${roomVisible} for ${layout}`);
+      const roomVisible = await visible('#rail button[data-page="room"]'); expect(roomVisible === (layout !== 'hp'), `room page visibility ${roomVisible} for ${layout}`);
       await checkPayloads('wizard-' + layout);
     });
   }
   await step('setup wizard: 「稍後再說」 closes without marking setup done; help menu reopens it', async () => {
-    await newPage(`${BASE}/?demo&firstrun`, { view: 'simple' });
+    await newPage(`${BASE}/?demo&firstrun`, { flat: false });
     await page.waitForSelector('#setupModal.on', { timeout: 8000 });
     await page.locator('#setupModal .modal-head button', { hasText: '稍後再說' }).click(); await page.waitForTimeout(500);
     expect(await page.locator('#setupModal.on').count() === 0, 'closed'); expect(!(await S()).ui?.setupDone, 'must not be marked done');
@@ -1067,7 +1061,7 @@ async function main() {
   });
   await step('en: setup wizard, every step (all three layouts), bilingual language row', async () => {
     for (const layout of ['4.0', '2.0', 'hp']) {
-      await newPage(`${BASE}/?demo&firstrun`, { locale: 'en-US', cjk: true, view: 'simple' });
+      await newPage(`${BASE}/?demo&firstrun`, { locale: 'en-US', cjk: true, flat: false });
       await page.waitForSelector('#setupModal.on', { timeout: 8000 });
       expect(await page.locator('#setupModal .lang-pick').count() === 1, 'language row missing in wizard step 1');
       for (let i = 0; i < 12; i++) {

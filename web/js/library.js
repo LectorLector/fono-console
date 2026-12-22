@@ -268,6 +268,8 @@ async function refreshStatus() {
     : L.ytm.installed ? h('button', { class: 'btn', onclick: async () => { try { await yt.ensure(); refreshStatus(); } catch (e) { toast(e.message, true); } } }, '開啟 YouTube Music')
       : h('span', { class: 'svc' }, h('i'), 'YouTube Music 桌面版未安裝');
   box.append(spChip, ytChip);
+  const none = !L.sp.connected && !L.ytm.running, start = $('#libStart');   // nothing connected yet: the way to connect, instead of an empty page
+  if (start && none !== !!start.childElementCount) { start.innerHTML = ''; if (none) { start.append(C.spotifyPanel(), C.ytmPanel()); C.foldHints(start); } }
   if (L.sp.connected && !L.mine) { L.mine = []; sp.mine().then(m => { L.mine = m; renderMine(); }).catch(() => {}); }
 }
 
@@ -304,6 +306,7 @@ export function buildLibrary(root, ctx) {
       h('div', { class: 'lib-search' }, input, h('button', { class: 'btn primary', onclick: () => { C.S.lib.lastQ = input.value; C.saveState(); doSearch(input.value); } }, '搜尋')),
       h('div', { class: 'lib-filters' }, srcK.el, typeK.el, h('div', { class: 'lib-status', id: 'libStatus' })),
       h('div', { class: 'lib-sessions' }, h('span', { class: 'en' }, '其他播放器'), h('div', { id: 'libSessions', class: 'sessions' }))),
+    h('div', { class: 'lib-start', id: 'libStart' }),
     h('div', { class: 'lib-open', id: 'libOpen' }),
     h('div', { id: 'libResults' }),
     h('div', { id: 'libMine' }));

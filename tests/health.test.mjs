@@ -2,7 +2,8 @@
 import { test, ok, eq, suite, done } from './harness.mjs';
 import { defaultState } from '../web/js/state.js';
 import { genConfig } from '../web/js/eapo.js';
-import { activeLines, chainStatus, foreignLines } from '../web/js/health.js';
+import { activeCommands, activeLines, chainStatus, foreignLines } from '../web/js/health.js';
+import { rank } from '../web/js/finder.js';
 import { configProblems } from './cfgvalidate.mjs';
 
 const A = '{aaaa}', B = '{bbbb}', C = '{cccc}';
@@ -65,4 +66,12 @@ test('room correction stays on the speakers', () => {
 });
 test('headphones on the DAC never get the room correction', () => { const t = genConfig(st(s => { s.dev.spark = A; s.dev.sparkLoad = 'headphones'; }), { devices: [A] }); ok(!t.includes('# --- room')); });
 test('a strange device id cannot break out of its line', () => { const t = genConfig(st(), { devices: [A, 'x\nPreamp: 20 dB', '{a b}'] }); ok(!t.includes('20 dB') && !t.includes('{a b}')); });
+test('the commands in effect: only this device, no comments, no neutral preamp', () => {
+  const t = `# c\nDevice: ${A}\nPreamp: -3 dB\nChannel: L\nFilter: ON PK Fc 100 Hz Gain 1 dB Q 1\nDevice: ${B}\nPreamp: -9 dB`;
+  eq(activeCommands(t, A).join('|'), 'Preamp: -3 dB|Filter: ON PK Fc 100 Hz Gain 1 dB Q 1');
+});
+test('find a control: exact names first, every word must match, empty query lists the pages', () => {
+  const ix = [{ t: '重低音', page: 'room', w: 3, keys: '重低音 房間' }, { t: '低音', page: 'fx', w: 2, keys: '低音 音色 tone 音效' }, { t: '音效', page: 'fx', w: 4, keys: '音效 effect' }];
+  eq(rank(ix, '低音').map(x => x.t).join(), '低音,重低音'); eq(rank(ix, '低音 音效').length, 1); eq(rank(ix, 'TONE')[0].t, '低音'); eq(rank(ix, 'zzz').length, 0); eq(rank(ix, ' ')[0].t, '音效');
+});
 done('health');

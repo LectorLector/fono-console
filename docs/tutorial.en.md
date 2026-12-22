@@ -38,7 +38,7 @@ This tutorial starts from zero: install the software, measure the room, correct 
 | Status light at the top | Green = the output that plays now really goes through Fono; yellow or red = it does not | Click it for the reason and the fix |
 | `i` next to a title | The explanation is folded inside | Click to unfold |
 
-**Simple and full view.** The app starts in the simple view, which keeps what you use every day. The measurement tabs, the Room page and the page numbers in this tutorial (such as `05 Measure`) show in the full view: `⋯ → Full view` at the top right.
+**Find a control.** Every feature sits on the page it belongs to. If you can't remember which one, press `Find a control` at the top or `Ctrl K`, type its name (such as "delay") and press Enter: the page opens and the control is marked.
 
 ---
 
@@ -79,7 +79,7 @@ Only the library (search, open albums, playlists) needs this step. Playback cont
 1. Go to <https://developer.spotify.com/dashboard>, sign in and press **Create app**.
 2. Set the Redirect URI to `http://127.0.0.1:47811/api/spotify/callback`. It must be 127.0.0.1; Spotify does not accept localhost.
 3. Tick **Web API** and press Save. Open Settings, copy the Client ID and paste it back into the script.
-4. Open Fono Console → `Settings → Music sources` → **Connect Spotify**.
+4. Open Fono Console → `Settings → Music & backup` → **Connect Spotify**.
 
 > Spotify's 2026 development-mode limits:
 >
@@ -230,7 +230,7 @@ Theory, simulations and limits: [research/art](../research/art/README.md).
 
 ## 4.6 Speaker layout (headphones / 2.0 / 2.1 / 2.2 / 4.0 / 4.1 / 4.2)
 
-The first step of the setup wizard asks how your speakers are connected and collapses everything you do not use (nothing is deleted). You can change it any time in `Settings → General → Speaker layout`. The numbers read "main speakers . subwoofers": 2 = front pair, 4 = front + rear pairs; the digit after the dot is the number of subwoofers.
+The first step of the setup wizard asks how your speakers are connected and collapses everything you do not use (nothing is deleted). You can change it any time in `Settings → Sound devices → Speaker layout`. The numbers read "main speakers . subwoofers": 2 = front pair, 4 = front + rear pairs; the digit after the dot is the number of subwoofers.
 
 | Layout | What changes |
 |---|---|
@@ -252,7 +252,7 @@ The 2.1, 2.2, 4.1 and 4.2 layouts add one or two subwoofers. The console handles
 
 ### Wiring and channels
 
-1. Pick the layout in `Settings → General → Speaker layout` (or in the first step of the setup wizard).
+1. Pick the layout in `Settings → Sound devices → Speaker layout` (or in the first step of the setup wizard).
 2. Wiring: **SW1 goes to the multichannel sound card's LFE output, and SW2 defaults to C.** Windows must be set to 5.1 or 7.1 for LFE to carry sound. If your card is wired differently, change "SW1 → EQ APO channel" and "SW2 → EQ APO channel" in `Settings → Channel mapping`.
 3. Bass management runs on the multichannel card only. If you listen through the stereo DAC (Stereo mode on a separate DAC), the DAC gets the full-range front pair.
 
@@ -370,7 +370,7 @@ Room diagnosis gains four items: L/R magnitude difference, L/R time difference v
 ## 4.10 Low-latency mode, filter export, sample rate and input warnings
 
 ### Low-latency mode
-The "Low latency" key in the top bar (and the toggle of the same name in Play → Quick switches) makes the console **skip every convolution**: the FIR phase correction, ABC bass control and convolution reverb are not written to Equalizer APO, while the PEQ correction, per-channel gain and delay, and the subwoofer crossover (LR4, pure IIR) keep working. The key shows the latency: about 85 ms with the FIR on (ABC filters are 1 s long), 0 ms in low-latency mode. Turn it on for video, games and live monitoring, off for critical music listening. The ABC listening mode falls back to stereo with the normal PEQ while it is on.
+The "Low latency" key in the top bar (and the toggle of the same name in Play → Sound) makes the console **skip every convolution**: the FIR phase correction, ABC bass control and convolution reverb are not written to Equalizer APO, while the PEQ correction, per-channel gain and delay, and the subwoofer crossover (LR4, pure IIR) keep working. The key shows the latency: about 85 ms with the FIR on (ABC filters are 1 s long), 0 ms in low-latency mode. Turn it on for video, games and live monitoring, off for critical music listening. The ABC listening mode falls back to stereo with the normal PEQ while it is on.
 
 ### Export filters (FIR and ABC tabs)
 Both tabs have an "Export filters" button. The browser downloads one zip (nothing is uploaded) with: a 32-bit float mono WAV impulse response per channel at 44.1 / 48 / 96 kHz; one `combined_*` IR per channel that renders gain + polarity + delay + PEQ + FIR (+ ABC) into a single impulse response; and a bilingual `README.txt` explaining channel names, sample rates, latency and how to load the files into CamillaDSP, Roon, HQPlayer and Equalizer APO. All combined files share one scale so the largest gain stays at or below 0 dBFS (the headroom in dB is listed in the README), and the level difference between channels is kept. Feed `combined_art_bass_*` the mono bass (L+R)/2 and `combined_art_main_*` each channel's own signal.

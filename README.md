@@ -53,7 +53,7 @@ Windows has excellent free DSP (Equalizer APO) and excellent free measurement so
 - **Flat, hardware-style UI**: low-saturation panels, lit ON/OFF keys, no decorative shapes. The UI and the guide are available in Traditional Chinese and English.
 - **Three-step setup**: choose speakers or headphones, then a live check list shows what is still missing (Equalizer APO, this output, write permission, a restart), then you are done. Music sources are optional and live in Settings.
 - **Honest status light**: the light in the top bar is green only when the output that plays now is really processed. If not, it says why and offers the fix.
-- **Simple and full view**: the simple view (default) keeps what you use every day; the full view shows every parameter, the measurement tabs and the Room page. Switch in the ⋯ menu or in Settings.
+- **One dense console**: turntable, meters, tone knobs, switches and a signal-chain readout (output, sample rate, latency, headroom, live peak, the Equalizer APO commands in effect) share one screen. `Ctrl K` finds any control by name and takes you there.
 - **Updates, profiles, backup and bug reports (for testers)**:
   - Settings can check GitHub for a newer release (once a day at most, switchable, never downloads anything; a small dot on the Settings rail button and the release notes appear when there is one).
   - Correction profiles: save the current room correction under a name, load, rename, delete, export / import (validated JSON), and an A/B key in the top bar that flips between two profiles. Loading never changes your devices or speaker layout.
@@ -147,7 +147,7 @@ Windows 上有很棒的免費 DSP（Equalizer APO）和免費量測軟體（REW�
 - **左右聲道對稱校正**：量測頁的「左右對稱」分頁（核心功能，預設開啟；2.0／2.1／2.2／4.x 都用 FL／FR）。擬合溫和的 PK 濾波器（最大 ±4 dB、Q ≤ 3、150 Hz–8 kHz）讓前左、前右往兩者平均靠攏（IIR，低延遲模式也保留）；顯示每個頻帶的左右到達時間差，可建立一對短的線性相位 FIR（預設關閉）；用「左右同時（單聲道）」量測，和由 FL／FR 各別量測預測的複數和與功率和比較，檢查幻象中央；並從平面圖讀出擺位（距離差 cm 與 ms、正三角形檢查、角度、內八、側牆對稱）。房間診斷也多了四個相關項目。
 - **房間診斷與座位熱圖**：量測頁的「房間診斷」分頁把結果依嚴重程度排成白話清單（左右平衡與到達時間、極性、低頻峰谷與座位在房間模態中的位置、座位的低頻起伏、早期反射與鏡像點、訊噪比與削波、重低音與主喇叭銜接、殘響、EQ 限制），每項附具體做法，並可匯出 HTML 報告。平面圖上的座位熱圖預測每一點 30–120 Hz 的起伏，圈出最佳區域，拖曳座位或喇叭時即時更新。
 - **FIR 相位校正**：線性相位全通 FIR，移除喇叭的超額相位（分頻器與倒相孔滾降），可由量測或分頻器模型計算，各取樣率延遲一致。
-- **低延遲模式、匯出濾波器、取樣率對齊**：頂端列的按鍵（與快速切換開關）略過所有卷積（FIR、ABC、卷積混響），保留 IIR／PEQ 矯正、增益、延遲與重低音分頻，並顯示延遲（有 FIR 約 85 ms，關閉卷積為 0 ms）。FIR 與 ABC 分頁的「匯出濾波器」會下載 zip：每個聲道 44.1／48／96 kHz 的 32 位元浮點單聲道 WAV 脈衝響應、每個聲道「增益＋延遲＋PEQ＋FIR（＋ABC）」合成的單一 IR，以及給 CamillaDSP、Roon、HQPlayer、Equalizer APO 的雙語 README。設定頁顯示預設裝置的 Windows 混音格式，與 Spotify／YouTube Music 常見的 44.1 kHz 不同時提示，並可開啟 Windows 聲音面板（不提供獨佔模式：會繞過 Equalizer APO）。
+- **低延遲模式、匯出濾波器、取樣率對齊**：頂端列的按鍵（與播放頁開關）略過所有卷積（FIR、ABC、卷積混響），保留 IIR／PEQ 矯正、增益、延遲與重低音分頻，並顯示延遲（有 FIR 約 85 ms，關閉卷積為 0 ms）。FIR 與 ABC 分頁的「匯出濾波器」會下載 zip：每個聲道 44.1／48／96 kHz 的 32 位元浮點單聲道 WAV 脈衝響應、每個聲道「增益＋延遲＋PEQ＋FIR（＋ABC）」合成的單一 IR，以及給 CamillaDSP、Roon、HQPlayer、Equalizer APO 的雙語 README。設定頁顯示預設裝置的 Windows 混音格式，與 Spotify／YouTube Music 常見的 44.1 kHz 不同時提示，並可開啟 Windows 聲音面板（不提供獨佔模式：會繞過 Equalizer APO）。
 - **輸入裝置檢查**：內錄輸入（立體聲混音、What U Hear 等）會標示「不是麥克風」並禁止量測；陣列／通訊／免持麥克風會警告，並附上關閉 Windows 音訊增強與廠商降噪的步驟。
 - **喇叭配置**：精靈會問你是只有耳機、2.0 一對喇叭、前後兩對（4.0），以及要不要加一或兩顆重低音（2.1、2.2、4.1、4.2）。用不到的頁面與按鍵會收起來（不刪資料），2.0 配置會將後方聲道靜音，量測、FIR、ABC 只列出你有的喇叭（含重低音）。之後可在設定改。
 - **多聲道聆聽模式**：立體聲、四聲道 A（延遲氛圍）、四聲道 B（低頻補強）與 Hafler 差訊號環繞，Windows 預設裝置跟著模式切換。
@@ -174,7 +174,7 @@ Windows 上有很棒的免費 DSP（Equalizer APO）和免費量測軟體（REW�
 - **扁平的硬體風介面**：低彩度面板、會亮的 ON／OFF 鍵、沒有裝飾圖形。介面與教學提供繁體中文與英文。
 - **三步設定**：選喇叭或耳機，接著即時檢查還缺什麼（Equalizer APO、這個輸出、寫入權限、重新開機），然後就完成。音樂來源是選用的，放在「設定」。
 - **誠實的狀態燈**：上方的燈只有在「現在播放的輸出」真的經過處理時才亮綠；沒有的話會說明原因並給解法。
-- **簡易與完整檢視**：預設的簡易檢視只留每天會用到的；完整檢視顯示所有參數、量測分頁與房間頁。在「⋯」選單或「設定」切換。
+- **一頁看完的控制台**：唱盤、儀表、音色旋鈕、開關與訊號鏈讀數（輸出、取樣率、延遲、削波預留、即時峰值、正在作用的 Equalizer APO 指令）同一個畫面。按 `Ctrl K` 輸入名稱，就能找到並跳到任何功能。
 - **更新、設定檔、備份與問題回報（給測試者）**：
   - 設定頁可以向 GitHub 查有沒有新版（一天最多一次、可關閉、絕不自動下載；有新版時設定的導覽鈕會出現小圓點，並顯示更新說明）。
   - 校正設定檔：把現在的房間矯正存成有名字的設定檔，可載入、重新命名、刪除、匯出／匯入（會驗證的 JSON），頂端列的 A/B 鍵可以在兩個設定檔之間切換。載入不會改變你的裝置或喇叭版面。

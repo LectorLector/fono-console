@@ -1,7 +1,7 @@
 // Small in-app ring buffer (max 500 lines): console warnings / errors, uncaught errors, toasts and measurement log lines.
 // Kept in memory only; the bug-report bundle (bugreport.js) is the only thing that ever reads it, and only when the user asks.
 export const MAX_LINES = 500, MAX_LEN = 600;
-const buf = [];
+const buf = [], subs = [];
 let installed = false;
 
 const str = a => { if (typeof a === 'string') return a; if (a instanceof Error) return a.stack ? a.stack.split('\n').slice(0, 3).join(' | ') : a.message; try { return JSON.stringify(a); } catch { return String(a); } };
@@ -9,9 +9,14 @@ const str = a => { if (typeof a === 'string') return a; if (a instanceof Error) 
 export function add(src, text, level = 'info') {
   let s = String(text).replace(/\s+/g, ' ').trim(); if (!s) return;
   if (s.length > MAX_LEN) s = s.slice(0, MAX_LEN) + '…';
-  buf.push({ t: Date.now(), level, src, text: s });
+  const last = buf[buf.length - 1];
+  if (src === 'eapo' && last && last.src === src && last.text === s) last.t = Date.now();   // one line per run of knob moves
+  else buf.push({ t: Date.now(), level, src, text: s });
   if (buf.length > MAX_LINES) buf.splice(0, buf.length - MAX_LINES);
+  for (const f of subs) { try { f(); } catch {} }
 }
+/** Call f after every added line (the signal panel on the Play page). */
+export const onAdd = f => { subs.push(f); };
 export const size = () => buf.length;
 export const clear = () => { buf.length = 0; };
 export const entries = () => buf.slice();

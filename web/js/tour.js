@@ -3,15 +3,16 @@ import { h } from './ui.js';
 
 const STEPS = [
   { sel: '#chainBtn', page: 'play', text: '這盞燈告訴你聲音有沒有真的經過處理；沒有的話，按它看原因和解法。' },
-  { sel: '#rail button[data-page="play"]', page: 'play', text: '播放：正在播的音樂，和最常用的聲音開關。' },
+  { sel: '#rail button[data-page="play"]', page: 'play', text: '播放：唱盤、儀表、音色旋鈕、開關與訊號鏈，都在同一頁。' },
+  { sel: '#findBtn', page: 'play', text: '找不到某個功能？按這裡或 Ctrl K，輸入名稱就會帶你過去。' },
   { sel: '#rail button[data-page="lib"]', text: '曲庫：Spotify 與 YouTube Music 一起搜尋。' },
   { sel: '#rail button[data-page="fx"]', text: '音效：音色預設、等化器、混響。' },
   { sel: '#rail button[data-page="room"]', text: '房間：聆聽模式與每顆喇叭。' },
   { sel: '#rail button[data-page="measure"]', text: '量測：用麥克風量一次，自動校正喇叭與房間。' },
   { sel: '#rail button[data-page="hp"]', text: '耳機：選型號套用頻響校正。' },
   { sel: '#editBtn', text: '編輯版面：每個面板都能拖曳、縮放、隱藏；導覽列最下方可以新增自訂分頁。' },
-  { sel: '#rail button[data-page="settings"]', text: '設定：外觀、聲音裝置、備份，以及「簡易／完整」檢視。' },
-  { sel: '#helpBtn', text: '選單：重看導覽、低延遲、深淺色、完整檢視都在這裡。' },
+  { sel: '#rail button[data-page="settings"]', text: '設定：聲音裝置、外觀、音樂來源與備份、進階功能。' },
+  { sel: '#helpBtn', text: '選單：重看導覽、教學網站、設定精靈。' },
 ];
 
 let active = null;

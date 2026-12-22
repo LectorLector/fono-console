@@ -3,16 +3,17 @@
 // (a restart after installing), and the config must hold something for that output.
 
 /** Processing commands in an Equalizer APO config that apply to the output `guid`. */
-export function activeLines(text, guid) {
-  let on = true, n = 0;
+export function activeCommands(text, guid) {
+  const out = []; let on = true;
   for (const raw of String(text || '').split('\n')) {
     const l = raw.trim(); if (!l || l[0] === '#') continue;
     const d = /^Device:\s*(.*)$/i.exec(l);
     if (d) { on = d[1].split(';').some(p => { p = p.trim().toLowerCase(); return p === 'all' || (!!guid && p === String(guid).toLowerCase()); }); continue; }
-    if (on && /^(Filter|Preamp|Copy|Delay|Convolution|GraphicEQ)\b/i.test(l) && !/^Preamp:\s*-?0(\.0+)?\s*dB$/i.test(l)) n++;
+    if (on && /^(Filter|Preamp|Copy|Delay|Convolution|GraphicEQ)\b/i.test(l) && !/^Preamp:\s*-?0(\.0+)?\s*dB$/i.test(l)) out.push(l);
   }
-  return n;
+  return out;
 }
+export const activeLines = (text, guid) => activeCommands(text, guid).length;
 
 /** Commands of the user's own in config.txt (anything besides comments and Fono's Include): they run on top of Fono's settings. */
 export function foreignLines(configTxt) {

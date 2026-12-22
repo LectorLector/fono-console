@@ -2,17 +2,16 @@
 import { h } from './ui.js';
 
 const STEPS = [
-  { sel: '#rail button[data-page="play"]', page: 'play', text: '播放：唱盤、封面、VU 表，右上可換樣式。' },
-  { sel: '.play-layout', page: 'play', text: '播放頁樣式：唱盤／VU／封面。' },
+  { sel: '#chainBtn', page: 'play', text: '這盞燈告訴你聲音有沒有真的經過處理；沒有的話，按它看原因和解法。' },
+  { sel: '#rail button[data-page="play"]', page: 'play', text: '播放：正在播的音樂，和最常用的聲音開關。' },
   { sel: '#rail button[data-page="lib"]', text: '曲庫：Spotify 與 YouTube Music 一起搜尋。' },
-  { sel: '#rail button[data-page="fx"]', text: '音效：EQ、混響、寬度。' },
+  { sel: '#rail button[data-page="fx"]', text: '音效：音色預設、等化器、混響。' },
   { sel: '#rail button[data-page="room"]', text: '房間：聆聽模式與每顆喇叭。' },
-  { sel: '#rail button[data-page="measure"]', text: '量測：一鍵校正、FIR、ABC、房間診斷。' },
-  { sel: '#rail button[data-page="hp"]', text: '耳機：AutoEq、交叉饋送、藍牙。' },
-  { sel: '#editBtn', text: '編輯版面：按下後每個面板都能拖曳、縮放、隱藏，導覽列也能排序或隱藏頁面。改完按「完成編輯」。' },
-  { sel: '#editBtn', text: '自訂分頁：進入編輯版面後，導覽列最下方有「＋ 新增分頁」，建立空白分頁再從小工具目錄加入電平表、曲線、快速開關、便條紙等。' },
-  { sel: '#rail button[data-page="settings"]', text: '設定：外觀、功能模組與實驗室、設定精靈。' },
-  { sel: '#helpBtn', text: '隨時按這裡重看導覽或開教學網站。' },
+  { sel: '#rail button[data-page="measure"]', text: '量測：用麥克風量一次，自動校正喇叭與房間。' },
+  { sel: '#rail button[data-page="hp"]', text: '耳機：選型號套用頻響校正。' },
+  { sel: '#editBtn', text: '編輯版面：每個面板都能拖曳、縮放、隱藏；導覽列最下方可以新增自訂分頁。' },
+  { sel: '#rail button[data-page="settings"]', text: '設定：外觀、聲音裝置、備份，以及「簡易／完整」檢視。' },
+  { sel: '#helpBtn', text: '選單：重看導覽、低延遲、深淺色、完整檢視都在這裡。' },
 ];
 
 let active = null;

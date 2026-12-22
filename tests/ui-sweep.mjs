@@ -30,11 +30,11 @@ let server = null;
 function startServer() {
   let bin = process.env.FONO_BIN;
   if (!bin || !existsSync(bin)) {
-    bin = join(tmp, 'fono-bin');
+    bin = join(tmp, 'fono-bin' + (process.platform === 'win32' ? '.exe' : ''));
     const b = spawnSync('go', ['build', '-o', bin, '.'], { cwd: root, encoding: 'utf8' });
     if (b.status) { console.log('go build failed:\n' + b.stderr); process.exit(1); }
   }
-  server = spawn(bin, ['--demo', '--no-window', '--eapo-dir', eapoDir], { env: { ...process.env, FONO_ADDR: `127.0.0.1:${PORT}`, XDG_CONFIG_HOME: cfgHome, HOME: tmp }, stdio: 'ignore' });
+  server = spawn(bin, ['--demo', '--no-window', '--eapo-dir', eapoDir], { env: { ...process.env, FONO_ADDR: `127.0.0.1:${PORT}`, XDG_CONFIG_HOME: cfgHome, APPDATA: cfgHome, HOME: tmp }, stdio: 'ignore' });
 }
 async function waitUp() { for (let i = 0; i < 50; i++) { try { if ((await fetch(BASE + '/api/system')).ok) return; } catch {} await new Promise(r => setTimeout(r, 200)); } throw new Error(`server did not start on :${PORT}`); }
 
@@ -159,7 +159,7 @@ const expectNoCjk = async tag => {
 };
 
 // ------------------------------------------------------------ boot
-async function newPage(url, { w = 1360, h = 900, locale = 'zh-TW', cjk = false } = {}) {
+async function newPage(url, { w = 1360, h = 900, locale = 'zh-TW', cjk = false, view = 'full' } = {}) {
   if (ctx) await ctx.close();
   ctx = await browser.newContext({ viewport: { width: w, height: h }, acceptDownloads: true, locale });
   if (cjk) await ctx.addInitScript(CJK_RECORDER);
@@ -171,6 +171,11 @@ async function newPage(url, { w = 1360, h = 900, locale = 'zh-TW', cjk = false }
     wrapped = wrap(real);
     Object.defineProperty(window, 'fetch', { configurable: true, get: () => wrapped, set: v => { real = v; wrapped = wrap(v); } });
   });
+  if (view === 'full') await ctx.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '.set-pane[hidden] { display: grid !important; }'; document.head.append(s); }));
+  if (!/[?&]demo/.test(url)) {   // the real page would open the setup wizard on Windows
+    const st = await (await fetch(BASE + '/api/state')).json(); (st.ui ||= {}).setupDone = true;
+    await fetch(BASE + '/api/state', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(st) });
+  }
   page = await ctx.newPage();
   page.setDefaultTimeout(6000);
   page.on('console', m => { if (m.type() === 'error') errBuf.push(m.text()); });
@@ -181,6 +186,13 @@ async function newPage(url, { w = 1360, h = 900, locale = 'zh-TW', cjk = false }
   await page.goto(url, { waitUntil: 'load' });
   await page.waitForSelector('#rail button[data-page="play"]');
   await page.waitForTimeout(900);
+  if (view === 'full') await fullView();
+}
+/** The sweep drives the full view (the simple view has its own step), with every settings tab laid out below each other. */
+async function fullView() {
+  if (await page.evaluate(() => document.documentElement.dataset.view) !== 'full') {
+    await page.click('#helpBtn'); await page.locator('.help-menu button', { hasText: /完整檢視|Full view/ }).click(); await page.waitForTimeout(300);
+  }
 }
 
 async function main() {
@@ -188,7 +200,29 @@ async function main() {
   browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
 
   // ================================================================ A. demo backend (mock.js), everything on
+  await newPage(`${BASE}/?demo`, { view: 'simple' });
+  await step('simple view: few controls, one settings tab and one effects tab at a time, status key explains, view switch', async () => {
+    const rail = () => page.locator('#rail button[data-page]:visible').evaluateAll(b => b.map(x => x.dataset.page));
+    expect(!(await rail()).includes('room'), 'room page is hidden for one stereo pair: ' + await rail());
+    for (const sel of ['#topMode', '#editBtn', '#langSwitch', '#themeSwitch', '#llKey']) expect(!(await visible(sel)), sel + ' belongs to the full view');
+    for (const p of await rail()) {
+      await goPage(p); const n = await page.locator(`#page-${p} :is(button, input, select, .knob, .fader):visible`).count();
+      expect(n <= 40, `${p}: ${n} controls in the simple view`); await shot('simple-' + p);
+    }
+    await goPage('settings');
+    for (const t of await page.locator('#page-settings .tab').all()) { await t.click(); expect(await page.locator('#page-settings .set-pane:visible').count() === 1, 'one settings tab at a time'); }
+    await goPage('fx');
+    for (const [t, sel] of [['tone', '.fx-top'], ['eq', '.eq-wrap'], ['rev', '#revPanel']]) {
+      await page.click(`#page-fx .tab[data-t="${t}"]`); expect(await visible('#page-fx ' + sel), `${sel} on tab ${t}`);
+      expect(await page.locator('#page-fx :is(.fx-top, .eq-wrap, #revPanel):visible').count() === 1, 'one effects part at a time');
+    }
+    await page.click('#page-fx .tab[data-t="rev"]'); const key = page.locator('#revPanel .info-key'); expect(!(await visible('#revPanel > .hint.fold')), 'explanation starts folded');
+    await key.click(); expect(await visible('#revPanel > .hint.fold'), 'explanation opens');
+    await page.click('#chainBtn'); expect((await page.locator('.help-menu .pm-text').textContent()).length > 5, 'status text'); await page.keyboard.press('Escape');
+    await fullView(); expect((await rail()).includes('room') && await visible('#editBtn'), 'full view shows the rest');
+  });
   await newPage(`${BASE}/?demo`);
+  await goPage('settings'); await page.locator('#layoutPanel .keys button.key', { hasText: '4.0' }).click(); await page.waitForTimeout(400);
   await step('boot: all 7 pages exist, no errors', async () => {
     for (const p of ['play', 'lib', 'fx', 'room', 'measure', 'hp', 'settings']) expect(await page.locator(`#page-${p}`).count() === 1, 'page-' + p);
     expect(await page.locator('#rail button:visible').count() >= 7, 'rail buttons');
@@ -452,6 +486,7 @@ async function main() {
     await goPage('measure'); await tab('一鍵校正');
     for (const b of ['完成', '重新量測']) { const l = page.locator('#wizBody button.btn', { hasText: b }); if (!(await page.locator('#wizEstimate').count()) && await l.count()) { await l.first().click(); await page.waitForTimeout(300); } }   // earlier steps may have left the wizard on a result page
     expect(/預估時間/.test(await page.locator('#wizEstimate').textContent()), 'time estimate before starting');
+    await page.evaluate(() => document.querySelectorAll('#wizBody details').forEach(d => { d.open = true; }));
     const t2 = await page.locator('#wizEstimate').textContent();
     await page.locator('#wizBody .keys button.key', { hasText: '4 次平均' }).click(); await page.waitForTimeout(900);
     expect((await page.locator('#wizEstimate').textContent()) !== t2 && (await S()).meas.sweeps === 4, 'estimate follows the sweep count and the setting is stored');
@@ -900,44 +935,27 @@ async function main() {
   // ================================================================ first-run setup wizard, per speaker layout
   for (const layout of ['hp', '2.0', '2.1', '2.2', '4.0', '4.2']) {
     await step(`setup wizard (?firstrun) with layout ${layout}: every step renders, layout stored, pages follow`, async () => {
-      await newPage(`${BASE}/?demo&firstrun`);
+      await newPage(`${BASE}/?demo&firstrun`, { view: 'simple' });
       await page.waitForSelector('#setupModal.on', { timeout: 8000 });
-      const titles = [];
-      for (let i = 0; i < 12; i++) {
-        titles.push((await page.locator('#setupModal .modal-head h2').textContent()).trim());
-        if (/喇叭配置/.test(titles.at(-1))) {
-          expect(await page.locator('#setupModal .lay-card').count() === 7, 'seven layout cards');
-          await page.locator(`#setupModal .lay-card[data-layout="${layout}"]`).click(); await page.waitForTimeout(500);
-          expect((await page.locator(`#setupModal .lay-card[data-layout="${layout}"]`).getAttribute('aria-pressed')) === 'true', 'card not pressed');
-          await shot('wizard-layout-' + layout.replace('.', ''));
-        }
-        if (/外觀/.test(titles.at(-1))) {
-          const btns = page.locator('#setupModal .modal-body button:not(.btn)'); const nb = await btns.count(); expect(nb >= 4, 'look step thumbnails: ' + nb);
-          for (let k = 0; k < Math.min(nb, 6); k++) await btns.nth(k).click().catch(() => {});
-          await shot('wizard-look');
-        }
-        if (/開始|完成/.test(titles.at(-1)) && await page.locator('#setupStart').count()) break;
-        if (/你想用它做什麼/.test(titles.at(-1))) { await page.locator('#setupModal .goal').first().click(); await page.locator('#setupModal .goal').first().click(); }
-        await page.locator('#setupModal .modal-foot .btn.primary').last().click(); await page.waitForTimeout(350);
+      expect(await page.locator('#setupModal .lay-card').count() === 3, 'three cards');
+      const card = page.locator(`#setupModal .lay-card[data-front="${layout === 'hp' ? 'hp' : layout[0]}"]`); await card.click(); await page.waitForTimeout(300);
+      expect(await card.getAttribute('aria-pressed') === 'true', 'card not pressed');
+      if (layout !== 'hp') {
+        await page.locator('#setupModal .setup-extra .keys button.key').nth(+layout[2]).click(); await page.waitForTimeout(300);
+        expect(await page.locator('#setupDev').inputValue() !== '', 'a speaker output is suggested');
       }
-      expect(titles.length >= 8 && titles.includes('喇叭配置') && titles.includes('外觀'), 'steps seen: ' + titles.join(' > '));
+      await shot('wizard-layout-' + layout.replace('.', ''));
+      await page.click('#setupNext'); await page.waitForTimeout(500); expect(await page.locator('#setupChecks .setup-row').count() >= 2, 'checks listed'); await shot('wizard-engine');
+      await page.click('#setupNext'); await page.waitForTimeout(300); expect(await page.locator('#setupModal .next-card').count() === 2, 'next steps');
       await page.locator('#setupStart').click(); await page.waitForTimeout(900);
       expect(await page.locator('#setupModal.on').count() === 0, 'wizard did not close');
       const st = await S(); expect(st.room.layout === layout && st.ui.setupDone === true, `state: layout ${st.room.layout}, setupDone ${st.ui.setupDone}`);
-      const roomVisible = await visible('#rail button[data-page="room"]'); expect(roomVisible === (layout !== 'hp'), `room page visibility ${roomVisible} for ${layout}`);
+      const roomVisible = await visible('#rail button[data-page="room"]'); expect(roomVisible === !['hp', '2.0'].includes(layout), `room page visibility ${roomVisible} for ${layout}`);
       await checkPayloads('wizard-' + layout);
     });
   }
-  await step('setup wizard: 「幫我全部自動設定」 runs to the end against the demo backend without errors', async () => {
-    await newPage(`${BASE}/?demo&firstrun`);
-    await page.waitForSelector('#setupModal.on', { timeout: 8000 });
-    await page.locator('#setupModal .auto-setup button').click();
-    await page.waitForFunction(() => /完成/.test(document.querySelector('#setupModal .modal-head h2')?.textContent || ''), null, { timeout: 20000 });
-    await page.locator('#setupStart').click(); await page.waitForTimeout(700); expect((await S()).ui.setupDone === true, 'setupDone');
-    await checkPayloads('auto-setup');
-  });
   await step('setup wizard: 「稍後再說」 closes without marking setup done; help menu reopens it', async () => {
-    await newPage(`${BASE}/?demo&firstrun`);
+    await newPage(`${BASE}/?demo&firstrun`, { view: 'simple' });
     await page.waitForSelector('#setupModal.on', { timeout: 8000 });
     await page.locator('#setupModal .modal-head button', { hasText: '稍後再說' }).click(); await page.waitForTimeout(500);
     expect(await page.locator('#setupModal.on').count() === 0, 'closed'); expect(!(await S()).ui?.setupDone, 'must not be marked done');
@@ -1049,7 +1067,7 @@ async function main() {
   });
   await step('en: setup wizard, every step (all three layouts), bilingual language row', async () => {
     for (const layout of ['4.0', '2.0', 'hp']) {
-      await newPage(`${BASE}/?demo&firstrun`, { locale: 'en-US', cjk: true });
+      await newPage(`${BASE}/?demo&firstrun`, { locale: 'en-US', cjk: true, view: 'simple' });
       await page.waitForSelector('#setupModal.on', { timeout: 8000 });
       expect(await page.locator('#setupModal .lang-pick').count() === 1, 'language row missing in wizard step 1');
       for (let i = 0; i < 12; i++) {
@@ -1060,11 +1078,6 @@ async function main() {
       }
       await page.locator('#setupStart').click(); await page.waitForTimeout(500);
     }
-    await newPage(`${BASE}/?demo&firstrun`, { locale: 'en-US', cjk: true });
-    await page.waitForSelector('#setupModal.on', { timeout: 8000 });
-    await page.locator('#setupModal .auto-setup button').click();
-    await page.waitForFunction(() => document.querySelector('#setupStart'), null, { timeout: 20000 }); await expectNoCjk('wizard auto-setup result');
-    await page.locator('#setupStart').click();
   });
   await step('en: library search, headphones AutoEq, real server (non-demo) pages', async () => {
     await newPage(`${BASE}/?demo`, { locale: 'en-US', cjk: true });

@@ -281,15 +281,18 @@ export function genConfig(s, ctx = {}) {
     return L.join('\n');
   }
   const cm = (s.dev.cm || '').trim(), sp = (s.dev.spark || '').trim();
-  for (const [guid, prof] of Object.entries(s.hp?.profiles || {})) {
-    if (!guid || guid === cm || guid === sp || prof.enabled === false) continue;
-    L.push('', `Device: ${guid}`, ...headphoneBody(s, prof, ctx));
-  }
+  const profs = Object.entries(s.hp?.profiles || {}).filter(([guid]) => guid && guid !== cm && guid !== sp);
+  for (const [guid, prof] of profs) if (prof.enabled !== false) L.push('', `Device: ${guid}`, ...headphoneBody(s, prof, ctx));
+  // every other output Windows knows about. Named one by one (never "all"): commands add up in Equalizer APO, so "Device: all"
+  // would run the effects a second time on the outputs that already have a block of their own
+  const own = new Set([cm, sp, ...profs.map(p => p[0])]);
+  const rest = [...new Set(ctx.devices || [])].filter(g => /^\{[\x21-\x7e]+\}$/.test(g) && !own.has(g));
   if (!cm && !sp) {
-    L.push('Device: all', ...deviceBody(s, ctx, mode, true));
+    if (!ctx.devices?.length) L.push('Device: all', ...deviceBody(s, ctx, mode, true));   // device list not known yet
+    else if (rest.length) L.push('', `Device: ${rest.join('; ')}`, ...deviceBody(s, ctx, mode, true));
   } else {
     if (sp && sp !== cm) {
-      const hp = s.dev.sparkLoad === 'headphones' ? s.hp?.profiles?.[sp] : null;
+      const hp = s.dev.sparkLoad === 'headphones' ? s.hp?.profiles?.[sp] || { name: '', fx: true } : null;
       if (hp && hp.enabled !== false) L.push('', `Device: ${sp}`, '# stereo DAC is driving headphones', ...headphoneBody(s, hp, ctx));
       else if (hp) L.push('', `Device: ${sp}`, '# stereo DAC on headphones, profile off', 'Channel: all');
       // 2.0 layout (one pair, no subs): the stereo DAC IS the speaker system, so it follows the room mode too (measurement
@@ -298,6 +301,8 @@ export function genConfig(s, ctx = {}) {
       else L.push('', `Device: ${sp}`, ...deviceBody(s, ctx, 'stereo'));
     }
     if (cm) L.push('', `Device: ${cm}`, ...deviceBody(s, ctx, mode, true));
+    // the room correction belongs to the speakers above; the other outputs only get the tone settings
+    if (rest.length && s.fx.on) L.push('', `Device: ${rest.join('; ')}`, '# other outputs: effects only', ...fxBlock({ ...s, room: { ...s.room, correction: false } }, ctx));
   }
   L.push('', 'Device: all', 'Channel: all', '');
   return L.join('\n');

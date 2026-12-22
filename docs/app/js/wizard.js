@@ -73,9 +73,9 @@ const outMatches = (label, d) => !!(label && d && d.iface && label.includes(d.if
 function outputCheck() {
   if (window.__fonoDemo) return null;
   const rd = roomDev(), out = (W.outputs.find(d => d.deviceId === W.outId) || {}).label || '';
-  if (!rd) return { text: '還沒指定喇叭用的裝置：到「房間 > 裝置」選你接擴大機的 DAC／音效卡，量測路由才知道要寫在哪裡。', go: true };
+  if (!rd) return { text: '還沒指定喇叭用的裝置：到「設定 > 聲音裝置」選你接擴大機的 DAC／音效卡，量測路由才知道要寫在哪裡。', go: true };
   if (rd.unknown) return null;
-  if (rd.missing) return { text: '設定裡指定的喇叭裝置現在沒有連接（可能是拔掉的舊音效卡）：到「房間 > 裝置」改選現在接喇叭的裝置。', go: true };
+  if (rd.missing) return { text: '設定裡指定的喇叭裝置現在沒有連接（可能是拔掉的舊音效卡）：到「設定 > 聲音裝置」改選現在接喇叭的裝置。', go: true };
   const nm = `${rd.name || '喇叭'}${rd.iface ? ' (' + rd.iface + ')' : ''}`;
   if (rd.eapo === false) return { text: `Equalizer APO 沒有裝在「${nm}」上：量測路由與矯正都不會生效。先用 Device Selector 勾選它並重新開機。`, selector: true, block: true };
   if (rd.pend) return { text: `Equalizer APO 已經裝到「${nm}」，但要重新開機才會生效。現在量的話，左右喇叭不會被分開播放，量到的結果不可信。請先重新開機再量。`, block: true };
@@ -815,7 +815,7 @@ function render(msg, waiting, opt = {}) {
     const rise = knob({ label: '低頻抬升', min: 0, max: 6, step: 0.5, def: 2, size: 62, value: S.meas.lfRise, fmt: v => '+' + v + ' dB', onInput: v => { S.meas.lfRise = v; C.saveState(); } });
     box.append(
       h('div', { class: 'wiz-grid' },
-        (() => { const p = outputCheck(); return p ? h('div', { class: 'banner warn wiz-nodev', id: 'wizOutCheck' }, h('span', {}, p.text), p.go ? h('button', { class: 'btn', type: 'button', onclick: () => C.goto?.('room') }, '前往房間頁') : p.selector ? h('button', { class: 'btn', type: 'button', onclick: () => post('/api/eapo/selector').catch(e => toast(e.body?.detail || e.message, true)) }, '開啟 Device Selector') : '') : ''; })(),
+        (() => { const p = outputCheck(); return p ? h('div', { class: 'banner warn wiz-nodev', id: 'wizOutCheck' }, h('span', {}, p.text), p.go ? h('button', { class: 'btn', type: 'button', onclick: () => C.openSettings?.('sound') }, '選擇裝置') : p.selector ? h('button', { class: 'btn', type: 'button', onclick: () => post('/api/eapo/selector').catch(e => toast(e.body?.detail || e.message, true)) }, '開啟 Device Selector') : '') : ''; })(),
         (!W.outputs.length || !W.inputs.length || !W.inputs.some(d => d.label)) ? h('div', { class: 'banner warn wiz-nodev', id: 'wizNoDev' }, h('span', {}, '找不到音訊裝置，或瀏覽器還沒拿到麥克風權限（裝置名稱是空白的）。請允許使用麥克風、確認 USB 麥克風已插好，再按「重新偵測」。'), h('button', { class: 'btn', type: 'button', onclick: () => { listDevices().then(() => render()).catch(() => render()); } }, '重新偵測')) : '',
         h('label', { class: 'field' }, h('span', {}, '播放裝置（接喇叭的音效卡或 DAC；四聲道選多聲道音效卡）'), outSel),
         h('label', { class: 'field' }, h('span', {}, '量測麥克風'), inSel),
@@ -1268,3 +1268,5 @@ function verifyPanel() {
   }
   return root;
 }
+/** The speaker device or its Equalizer APO state may have changed on another page: redraw the preparation step. */
+export function recheckOutput() { if (C && !W.running && W.step === 'setup') render(); }

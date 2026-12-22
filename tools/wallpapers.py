@@ -1027,7 +1027,7 @@ def felt():
 
 REG = {'starry': starry, 'harbour': harbour, 'redfuji': redfuji, 'city': city, 'rain': rain, 'wave': wave, 'wanderer': wanderer, 'room': room, 'riso': riso, 'felt': felt}
 
-SCR = '/tmp/claude-0/-home-claude/9f9327f3-0a5c-5436-b403-f9fa5999d03e/scratchpad'
+SCR = os.environ.get('FONO_WALL_PREVIEW', '')   # optional folder for 4x previews
 FILES = {'starry': 'starry.png', 'harbour': 'harbour.png', 'redfuji': 'redfuji.png', 'city': 'city.png', 'rain': 'rain.png', 'wave': 'wave.jpg', 'wanderer': 'wanderer.jpg', 'room': 'room.jpg', 'riso': 'riso.jpg', 'felt': 'felt.jpg'}
 def run(names):
     os.makedirs(OUT, exist_ok=True)

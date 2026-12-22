@@ -33,9 +33,9 @@ const FLOWS = [
     need: [L('一支麥克風（量測麥克風最好；接在同一張音效卡上）', "A microphone (a measurement mic is best; plug it into the same sound card)"), L('麥克風架或一疊書，放在聆聽位置、耳朵高度', "A mic stand or a stack of books, at the listening position and ear height"), L('安靜的房間：關冷氣、風扇', "A quiet room: switch off air conditioning and fans")],
     tip: L('只削峰、不補凹陷：凹陷是聲波互相抵銷，加再多能量也補不回來，只會讓擴大機削波。', "Cut peaks, never fill dips: a dip is waves cancelling each other, and adding more energy cannot fill it, it only makes the amplifier clip."),
     steps: [
-      T('#rail button[data-page="settings"]', '先在「設定」打開設定精靈：它會安裝 Equalizer APO、讓你選音效卡、接管設定檔。', "First open the setup wizard in Settings: it installs Equalizer APO, lets you choose the sound card and takes over the config file.", { act: 'click' }),
+      T('#rail button[data-page="settings"]', '先在「設定」打開設定精靈：選你用什麼聽，並確認聲音真的經過 Fono。', "First open the setup wizard in Settings: choose what you listen with and check that the sound really goes through Fono.", { act: 'click' }),
       T('.setup-cta .btn.primary', '第一次開啟時精靈會自己跳出來；之後在這裡重開。', "On first launch the wizard opens by itself; afterwards reopen it here.", { act: 'click' }),
-      T('.goal-grid .goal', '第一步選你想做的事，用不到的功能會先收起來。', "Step one is picking what you want to do; features you will not use are tucked away.", { wait: 3800 }),
+      T('#setupModal .lay-card', '第一步選喇叭或耳機；下一步會列出還缺什麼，例如啟用 Equalizer APO。', "Step one is speakers or headphones; the next step lists what is still missing, such as enabling Equalizer APO.", { wait: 3800 }),
       T('.modal-head .btn', '示範先關掉精靈。', "The demo closes the wizard for now.", { act: 'click' }),
       T('#rail button[data-page="measure"]', '到「量測」。', "Go to Measure.", { act: 'click' }),
       T('#wizBody select', '播放裝置選你的多聲道音效卡；量測麥克風選你插麥克風的那張卡。', "Pick your multichannel sound card as the playback device, and the card your microphone is plugged into as the measurement input.", {}),
@@ -241,10 +241,16 @@ addEventListener('resize', fit); fit();
 
 function find(step) {
   const d = doc(); if (!d) return null;
-  let list = [...d.querySelectorAll(step.sel)].filter(e => e.getClientRects().length);
+  let list = [...d.querySelectorAll(step.sel)];
+  const shown = e => e.getClientRects().length;
   if (step.text) { const a = step.text.toLowerCase(), b = (TEXT_EN[step.text] || '').toLowerCase();
     list = list.filter(e => { const t = e.textContent.toLowerCase(); return t.includes(a) || (b && t.includes(b)); }); }
-  return list[0] || null;
+  if (!list.some(shown) && list[0]) {   // folded away: open its settings tab or its "more" section
+    const pane = list[0].closest('.set-pane[hidden]'), more = list[0].closest('details:not([open])');
+    if (pane) d.querySelector(`#page-settings .tab[data-t="${pane.dataset.st}"]`)?.click();
+    if (more && list[0].tagName !== 'SUMMARY') more.open = true;
+  }
+  return list.find(shown) || null;
 }
 function place(el) {
   const s = fit(), r = el.getBoundingClientRect(), pad = 5;
@@ -254,7 +260,8 @@ function place(el) {
   cursor.classList.add('on');
 }
 async function reset() {
-  try { frame.contentWindow.sessionStorage.removeItem('fono-demo-state'); } catch {}
+  // the guides show every feature: full view, two speaker pairs
+  try { frame.contentWindow.sessionStorage.setItem('fono-demo-state', JSON.stringify({ dev: { cm: '{demo-multich}', spark: '{demo-dac}' }, room: { layout: '4.0', mode: 'quadA' }, ui: { view: 'full', setupDone: true } })); } catch {}
   await new Promise(res => { frame.addEventListener('load', res, { once: true }); frame.contentWindow.location.reload(); });
   await sleep(1300);
 }

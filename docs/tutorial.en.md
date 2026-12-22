@@ -19,14 +19,13 @@ This tutorial starts from zero: install the software, measure the room, correct 
 - The treble is better handled with speaker placement and absorption.
 - Fono Console only corrects below the Schroeder frequency, and it **only cuts peaks and never fills dips**. A dip is caused by waves cancelling each other; adding energy will not fill it and only makes the amplifier clip.
 
-**Two output devices, two jobs.** The setup asks about both:
+**Where the speakers plug in.** One pair works on any output. Four speakers or subwoofers need a multichannel sound card:
 
 | Name | Purpose | Example |
 |---|---|---|
 | Multichannel sound card | Quad modes: front L/R + rear SL/SR, each pair on its own amplifier | USB 7.1 sound card (CM6206 etc.) |
 | Stereo DAC | Stereo mode: front pair only, on a better-sounding DAC | Any USB DAC |
 
-With only one card, enter the same card for both.
 
 **Reading the interface:**
 
@@ -36,11 +35,24 @@ With only one card, enter the same card for both.
 | Knob | The small dark box below shows the current value | Drag up/down; hold Shift for fine steps; double-click to reset |
 | Fader | The dark box above shows the value; the lit line in the middle is 0 dB | Drag up/down; double-click to reset |
 | Segmented key (e.g. Stereo / Quad A / Quad B) | The lit segment is the current choice | Click one |
-| Three lamps at the top | Green = fine, yellow = needs attention, grey = not connected | — |
+| Status light at the top | Green = the output that plays now really goes through Fono; yellow or red = it does not | Click it for the reason and the fix |
+| `i` next to a title | The explanation is folded inside | Click to unfold |
+
+**Simple and full view.** The app starts in the simple view, which keeps what you use every day. The measurement tabs, the Room page and the page numbers in this tutorial (such as `05 Measure`) show in the full view: `⋯ → Full view` at the top right.
 
 ---
 
-## 1. Installation (about 10 minutes)
+## 1. Installation (about 5 minutes)
+
+Run `FonoConsole.exe`; the setup wizard opens by itself:
+
+1. **What do you listen with?** Choose speakers, headphones or four speakers, and check which output the speakers are on.
+2. **Send the sound through Fono.** A list shows what is still missing; use the button on the right of each line until everything is lit.
+3. **Done.** If you just enabled an output, restart Windows once for it to work.
+
+To run it again: `⋯ → Setup wizard`.
+
+### 1.0 Command-line version (optional)
 
 1. Put `FonoConsole.exe` and the `scripts` folder together.
 2. Double-click `scripts\setup.cmd`. Each step explains itself and then asks: press Enter for the default, type `n` to skip.
@@ -67,7 +79,7 @@ Only the library (search, open albums, playlists) needs this step. Playback cont
 1. Go to <https://developer.spotify.com/dashboard>, sign in and press **Create app**.
 2. Set the Redirect URI to `http://127.0.0.1:47811/api/spotify/callback`. It must be 127.0.0.1; Spotify does not accept localhost.
 3. Tick **Web API** and press Save. Open Settings, copy the Client ID and paste it back into the script.
-4. Open Fono Console → `07 Settings` → **Connect Spotify**.
+4. Open Fono Console → `Settings → Music sources` → **Connect Spotify**.
 
 > Spotify's 2026 development-mode limits:
 >
@@ -169,7 +181,7 @@ Bass problems in a small room are not only "some frequencies are too loud" but a
 
 Similar in concept to Dirac Live's Active Room Treatment (ART); this project is not affiliated with Dirac.
 
-**Before you start:** turn on **Active Bass Cancellation (ABC) (experimental)** in `Settings → Feature modules`. It is experimental and off by default. At the top of the tab is a collapsible **What is this?** panel that explains in plain words what it does, what you need, what to expect, the limits and how to undo it. Read it once.
+**Before you start:** turn on **Active Bass Cancellation (ABC) (experimental)** in `Settings → Advanced → Feature modules`. It is experimental and off by default. At the top of the tab is a collapsible **What is this?** panel that explains in plain words what it does, what you need, what to expect, the limits and how to undo it. Read it once.
 
 ### Flow
 
@@ -218,7 +230,7 @@ Theory, simulations and limits: [research/art](../research/art/README.md).
 
 ## 4.6 Speaker layout (headphones / 2.0 / 2.1 / 2.2 / 4.0 / 4.1 / 4.2)
 
-After "Choose output devices", the setup wizard asks how your speakers are connected and collapses everything you do not use (nothing is deleted). You can change it any time in `07 Settings → Speaker layout`. The numbers read "main speakers . subwoofers": 2 = front pair, 4 = front + rear pairs; the digit after the dot is the number of subwoofers.
+The first step of the setup wizard asks how your speakers are connected and collapses everything you do not use (nothing is deleted). You can change it any time in `Settings → General → Speaker layout`. The numbers read "main speakers . subwoofers": 2 = front pair, 4 = front + rear pairs; the digit after the dot is the number of subwoofers.
 
 | Layout | What changes |
 |---|---|
@@ -240,7 +252,7 @@ The 2.1, 2.2, 4.1 and 4.2 layouts add one or two subwoofers. The console handles
 
 ### Wiring and channels
 
-1. Pick the layout in `Settings → Speaker layout` (or click a card in the setup wizard's "Speaker layout" step).
+1. Pick the layout in `Settings → General → Speaker layout` (or in the first step of the setup wizard).
 2. Wiring: **SW1 goes to the multichannel sound card's LFE output, and SW2 defaults to C.** Windows must be set to 5.1 or 7.1 for LFE to carry sound. If your card is wired differently, change "SW1 → EQ APO channel" and "SW2 → EQ APO channel" in `Settings → Channel mapping`.
 3. Bass management runs on the multichannel card only. If you listen through the stereo DAC (Stereo mode on a separate DAC), the DAC gets the full-range front pair.
 
@@ -278,7 +290,7 @@ After measuring, `Measure → Room diagnosis` has an item "Subwoofer and mains b
 
 ## 4.8 Room diagnosis and seat heatmap
 
-The `Measure → Room diagnosis` tab turns the measurements into a **plain-language list ranked by severity**. It is a core feature and on by default (you can switch "Room diagnosis" off in `Settings → Feature modules`).
+The `Measure → Room diagnosis` tab turns the measurements into a **plain-language list ranked by severity**. It is a core feature and on by default (you can switch "Room diagnosis" off in `Settings → Advanced → Feature modules`).
 
 ### How to use it
 
@@ -317,7 +329,7 @@ The **Seat bass heatmap** (a floor plan) below the diagnosis predicts the **30�
 
 ## 4.8.5 Stereo symmetry correction
 
-The `Measure → L/R symmetry` tab makes front left (FL) and front right (FR) a better matched pair in **frequency, time and position**, so central voices stand firmly between the speakers. It is a core feature and on by default (switch "Stereo symmetry correction" off in `Settings → Feature modules`). Layouts 2.0, 2.1, 2.2 and 4.x only use FL / FR; before FL / FR are measured the tab asks you to run the one-click calibration. Suggested order: **placement first, then magnitude, phase last**.
+The `Measure → L/R symmetry` tab makes front left (FL) and front right (FR) a better matched pair in **frequency, time and position**, so central voices stand firmly between the speakers. It is a core feature and on by default (switch "Stereo symmetry correction" off in `Settings → Advanced → Feature modules`). Layouts 2.0, 2.1, 2.2 and 4.x only use FL / FR; before FL / FR are measured the tab asks you to run the one-click calibration. Suggested order: **placement first, then magnitude, phase last**.
 
 ### Placement check (no measurement needed)
 
@@ -343,7 +355,7 @@ Room diagnosis gains four items: L/R magnitude difference, L/R time difference v
 
 ## 4.9 Customising look and layout
 
-1. `07 Settings → Appearance`:
+1. `Settings → Appearance`:
    - **Palettes**: ten presets and one custom palette (pick background, panel, text, accent and lamp colours; a contrast warning appears if it is too low).
    - **Textures**: surface texture for panels, side rail and top bar (grain, brushed metal, wood, leather, felt, linen, paper, carbon fibre, crackle varnish), with adjustable strength.
    - **Wallpapers**: built-in pixel-art and woodblock-style landscapes, or upload an image up to 8 MB; dim, blur and panel transparency are adjustable.
@@ -351,7 +363,7 @@ Room diagnosis gains four items: L/R magnitude difference, L/R time difference v
    - "Export theme / Import theme" shares the whole look.
 2. **Edit layout** at the top right: every panel can be dragged, resized or hidden; rail pages can be reordered or hidden. Press `Esc` or "Done" to finish.
 3. While editing, the rail shows **+ Add page**: create a custom page, press "+ Add widget" and choose from the catalogue: now playing, mini turntable, VU meter, quick switches, clock, sleep timer, SPL / amp-speaker match / distance-delay / room-mode calculators, test tone, notes.
-4. `Settings → Layout & widgets` exports, imports or resets the whole layout.
+4. `Settings → Appearance → Layout & widgets` exports, imports or resets the whole layout.
 
 ---
 
@@ -364,7 +376,7 @@ The "Low latency" key in the top bar (and the toggle of the same name in Play �
 Both tabs have an "Export filters" button. The browser downloads one zip (nothing is uploaded) with: a 32-bit float mono WAV impulse response per channel at 44.1 / 48 / 96 kHz; one `combined_*` IR per channel that renders gain + polarity + delay + PEQ + FIR (+ ABC) into a single impulse response; and a bilingual `README.txt` explaining channel names, sample rates, latency and how to load the files into CamillaDSP, Roon, HQPlayer and Equalizer APO. All combined files share one scale so the largest gain stays at or below 0 dBFS (the headroom in dB is listed in the README), and the level difference between channels is kept. Feed `combined_art_bass_*` the mono bass (L+R)/2 and `combined_art_main_*` each channel's own signal.
 
 ### Sample rate alignment
-`Settings → Sample rate alignment` shows the Windows mix format of the default output device (for example 48 kHz / 24-bit). Spotify and YouTube Music are usually 44.1 kHz; when the format differs Windows resamples every track on the fly and a hint appears. Press "Open Windows sound panel" and set Playback → your speakers → Properties → Advanced → Default Format to match your source. The console deliberately offers no exclusive mode: WASAPI / ASIO exclusive mode bypasses the Windows audio engine, which is where Equalizer APO runs, so every EQ and correction would stop working.
+`Settings → Sound devices → Sample rate alignment` shows the Windows mix format of the default output device (for example 48 kHz / 24-bit). Spotify and YouTube Music are usually 44.1 kHz; when the format differs Windows resamples every track on the fly and a hint appears. Press "Open Windows sound panel" and set Playback → your speakers → Properties → Advanced → Default Format to match your source. The console deliberately offers no exclusive mode: WASAPI / ASIO exclusive mode bypasses the Windows audio engine, which is where Equalizer APO runs, so every EQ and correction would stop working.
 
 ### Input device warnings
 - Inputs tagged "(loopback recording, not a microphone)" (Stereo Mix, What U Hear, Loopback...) record what the computer plays and **cannot measure anything**; the console blocks them and says why. Pick a real microphone.
@@ -374,7 +386,7 @@ Both tabs have an "Export filters" button. The browser downloads one zip (nothin
 
 ## 4.11 Updates, correction profiles, backup and bug reports
 
-All of this lives on the `07 Settings` page.
+All of this lives on the `Settings` page.
 
 ### Update check
 `Updates` has an **Check for updates automatically** switch (on by default) and a **Check now** button. When the switch is on, the app asks `api.github.com` for the latest release when it starts, at most once every 24 hours (the answer is cached); it sends only the app version as the User-Agent. If a newer version exists, a small dot appears on the Settings rail button and the panel shows the release notes and an **Open the release page** button (it opens your browser). **Nothing is downloaded or installed automatically.** Turn the switch off and the app never contacts GitHub on its own.
@@ -407,7 +419,7 @@ Switch with the mode knob on `01 Play`:
 | Ambience (Hafler) | The rear plays only the left-minus-right difference signal: the reverberation and space in the recording come from behind, vocals stay in front |
 | Channel ID / Measure routing | For wiring checks and measurement |
 
-Switching modes also switches the Windows default output device. If you do not want that, turn off "Auto-switch default output" in `07 Settings`.
+Switching modes also switches the Windows default output device. If you do not want that, turn off "Auto-switch default output" in `Settings`.
 
 ---
 
@@ -448,16 +460,16 @@ Switching modes also switches the Windows default output device. If you do not w
 ## 8. FAQ
 
 **No sound, or effects have no effect**
-Check the Equalizer APO status in `07 Settings`. If the device does not have EQ APO, run Device Selector, tick it and reboot.
+Check the Equalizer APO status in `Settings`. If the device does not have EQ APO, run Device Selector, tick it and reboot.
 
 **Changing settings does nothing**
-Usually permissions. In `07 Settings` press **Grant write access**, or rerun `setup.cmd -Step 4`.
+Usually permissions. In `Settings` press **Grant write access**, or rerun `setup.cmd -Step 4`.
 
 **Measurement picks up no signal, or the SNR is low**
 See "Microphone level" in section 2.
 
 **Rear speakers are silent**
-Windows Sound settings → the device → Configure → choose **7.1 surround** (not 5.1 or stereo). On most USB 7.1 cards the "rear" jack is SL/SR; if yours differs, change it in `07 Settings` → Channel mapping.
+Windows Sound settings → the device → Configure → choose **7.1 surround** (not 5.1 or stereo). On most USB 7.1 cards the "rear" jack is SL/SR; if yours differs, change it in `Settings` → Channel mapping.
 
 **Delay sounds wrong**
 Delay is only applied once all four speakers have been measured. You can also use "Channel ID" to check that front and rear are not swapped.
@@ -475,7 +487,7 @@ Chromium runs one process per tab, per extension, plus GPU and network services,
 
 ## 8.5 Lab and advanced measurement
 
-Turn these on in `Settings → Feature modules`. Core features are on by default; experimental ones are off.
+Turn these on in `Settings → Advanced → Feature modules`. Core features are on by default; experimental ones are off.
 
 - **Target curve editor** (Measure page): drag nodes, pick a preset (flat, room curve, warm, bright), and the auto-EQ follows it.
 - **Decay analysis** (Measure page, "Decay" tab): EDT, T20 and T30 per octave band, plus a 20 Hz–1 kHz waterfall.

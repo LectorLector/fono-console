@@ -58,7 +58,7 @@ function renderDevices() {
       d.guid === C.RT.defDev ? '目前輸出' : '',
       dac ? (C.S.dev.sparkLoad === 'headphones' ? '立體聲 DAC · 接耳機' : '立體聲 DAC · 接喇叭') : '',
       prof?.autoeq ? 'AutoEq：' + prof.autoeq.title : prof && !dac ? '已建立設定' : '',
-      d.eapo ? '' : '⚠ 尚未安裝 EQ APO'].filter(Boolean);
+      d.eapo === false ? '⚠ 未啟用' : d.pend ? '⚠ 重新開機後生效' : ''].filter(Boolean);
     const b = h('button', { class: 'hp-dev' + (H.sel === d.guid ? ' on' : ''), type: 'button', title: label(d) },
       h('b', {}, label(d)),
       h('small', {}, tags.join(' · ') || '點選建立設定'));
@@ -111,7 +111,7 @@ function renderEditor() {
       h('p', { class: 'hint' }, C.S.dev.sparkLoad === 'headphones'
         ? '現在套用下面的耳機設定，不做房間矯正。換回喇叭時記得切回來。'
         : '現在套用房間矯正（立體聲模式）。插耳機聽時切到「耳機」，下面的設定才會生效。')) : null,
-    d.eapo ? null : h('div', { class: 'banner warn' }, '這個裝置還沒安裝 Equalizer APO，設定不會生效。', h('button', { class: 'btn', onclick: () => post('/api/eapo/selector').then(() => toast('在 Device Selector 勾選這個裝置後按 OK（需要按 UAC「是」）')).catch(e => toast(e.message, true)) }, '開啟 Device Selector')),
+    d.eapo !== false ? null : h('div', { class: 'banner warn' }, '這個輸出還沒有啟用 Equalizer APO，設定不會生效。', h('button', { class: 'btn', onclick: C.openSelector }, '啟用這個輸出')),
     h('div', { class: 'hp-row' }, t('啟用這個設定', '關閉＝這個裝置不做任何處理', prof, 'enabled'), t('套用音效頁的 EQ／混響', '', prof, 'fx')),
     h('div', { class: 'field', style: 'margin-top:12px' }, h('span', {}, 'AutoEq 耳機頻響校正（目標曲線：Harman）'), h('div', { style: 'display:flex;gap:8px;flex:1 1 100%' }, q, h('button', { class: 'btn', onclick: search }, '搜尋'))),
     res,

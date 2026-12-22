@@ -56,7 +56,7 @@ Checks: node --check web/js/tour.js web/js/setup.js web/js/app.js; go build.
    - minimal: hide sleeve/record/arm/rpm; show `.minimal` block: large title (font-ui 800, 40px), artist, and a slim horizontal level bar pair (L/R) driven in renderMeters from RT.meterPeak[0..1] (map dB -60..0 to 0..100%).
 2. Custom theme export/import in appearancePanel: buttons 「匯出主題」 (downloads JSON {skin, accent, theme, play} via a Blob link) and 「匯入主題」 (file input, validates keys, applies via S.ui + S.theme, applyLook(), saveState).
 3. Texture toggle: S.ui.texture (default true). When false add class `no-texture` on <html>, which removes background-image on .panel/.rail/.topbar/body::before (CSS). Toggle in appearancePanel 「材質紋理」.
-Checks: node --check web/js/app.js; go build; then run `node /tmp/claude-0/-home-claude/9f9327f3-0a5c-5436-b403-f9fa5999d03e/scratchpad/all.js` only if the demo server is running (skip otherwise).
+Checks: node --check web/js/app.js; go build; then run `node tests/ui-sweep.mjs` only if the demo server is running (skip otherwise).
 
 ## Task 4 — 「一鍵全自動設定」 in the wizard
 In setup.js step 'goal' add a primary button 「幫我全部自動設定」 that runs, with a progress list shown in the modal body:

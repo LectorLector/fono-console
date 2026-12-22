@@ -28,7 +28,7 @@ export function idReplacer(ids) {
 export function collectIds(S, devices = []) {
   const ids = [];
   for (const d of devices) if (d?.guid) ids.push(d.guid);
-  for (const v of Object.values(S.dev || {})) if (typeof v === 'string') ids.push(v);
+  for (const v of Object.values(S.dev || {}).flat()) if (typeof v === 'string') ids.push(v);
   if (S.mic?.deviceId) ids.push(S.mic.deviceId);
   ids.push(...Object.keys(S.mic?.cal || {}), ...Object.keys(S.mic?.channel || {}));
   if (S.hp?.profiles) ids.push(...Object.keys(S.hp.profiles));

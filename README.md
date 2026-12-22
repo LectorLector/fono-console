@@ -49,9 +49,11 @@ Windows has excellent free DSP (Equalizer APO) and excellent free measurement so
   - Theme export / import.
 - **Player**: turntable (ten vinyl colours, four decks, dust lid), cassette deck (shell colours), big VU, big cover and minimal layouts. Needle, LED and nixie meters, and the animations follow the music.
 - **Widgets and custom pages**: "Edit layout" lets you drag, resize and hide every panel and reorder or hide rail pages. Add your own pages on a 12-column grid and fill them with widgets (now playing, mini turntable, VU, quick switches, clock, sleep timer, SPL / amp-speaker / delay / room-mode calculators, test tone, notes). Layouts export and import.
-- **Tours**: the in-app tour and the tutorial site cover the new pieces, including "Subwoofer setup", "Room diagnosis" and "Customise look and layout" flows. A first-run wizard step picks skin, palette, wallpaper and player style for you.
+- **Tours**: the in-app tour and the tutorial site cover the new pieces, including "Subwoofer setup", "Room diagnosis" and "Customise look and layout" flows.
 - **Flat, hardware-style UI**: low-saturation panels, lit ON/OFF keys, no decorative shapes. The UI and the guide are available in Traditional Chinese and English.
-- **Setup wizard**: asks what you want to do, installs Equalizer APO (official installer bundled), picks devices, takes over `config.txt` with a backup, and installs and wires up YouTube Music (hash-verified) and Spotify.
+- **Three-step setup**: choose speakers or headphones, then a live check list shows what is still missing (Equalizer APO, this output, write permission, a restart), then you are done. Music sources are optional and live in Settings.
+- **Honest status light**: the light in the top bar is green only when the output that plays now is really processed. If not, it says why and offers the fix.
+- **Simple and full view**: the simple view (default) keeps what you use every day; the full view shows every parameter, the measurement tabs and the Room page. Switch in the ⋯ menu or in Settings.
 - **Updates, profiles, backup and bug reports (for testers)**:
   - Settings can check GitHub for a newer release (once a day at most, switchable, never downloads anything; a small dot on the Settings rail button and the release notes appear when there is one).
   - Correction profiles: save the current room correction under a name, load, rename, delete, export / import (validated JSON), and an A/B key in the top bar that flips between two profiles. Loading never changes your devices or speaker layout.
@@ -64,7 +66,7 @@ Everything runs locally: the server listens on `127.0.0.1` only, and tokens and 
 
 1. Download `FonoConsole-x.y.z.zip` from [Releases](https://github.com/LectorLector/fono-console/releases/latest) and unzip it.
 2. Run `FonoConsole.exe`. The setup wizard opens on first launch.
-3. Reboot once if you added devices in Equalizer APO's Device Selector.
+3. Restart Windows once after enabling an output in Equalizer APO's Device Selector.
 4. Follow the guide for what you want to do: room, headphones, library…
 
 The [interactive guide](https://lectorlector.github.io/fono-console/) (English and 中文) runs the real interface in your browser with a simulated backend, and each tutorial plays itself step by step. The same guide is built into the app (Settings → Tutorial site) and works offline.
@@ -96,7 +98,7 @@ FonoConsole.exe (Go)
  ├─ 127.0.0.1:47811   HTTP + server-sent events; UI opens in an Edge/Chrome app window
  │   ├─ /               web/ (embedded UI)          /guide/  docs/ (embedded guide + live demo)
  │   ├─ /api/eapo/*     writes fono_console.txt, IR and FIR wav files for Equalizer APO
- │   ├─ /api/setup/*    setup wizard: installers (hash-verified), YouTube Music API, Chrome policy
+ │   ├─ /api/setup/*    setup: installers (hash-verified), YouTube Music API
  │   ├─ /api/spotify/*  PKCE OAuth + Web API proxy        /api/ytm/*  YouTube Music desktop API
  │   ├─ /api/autoeq/*   AutoEq index and profiles (cached) /api/rew/*  REW API proxy
  └─ assets/bridge.ps1   resident PowerShell: media sessions (SMTC), Core Audio meters,
@@ -168,9 +170,11 @@ Windows 上有很棒的免費 DSP（Equalizer APO）和免費量測軟體（REW�
   - 主題匯出／匯入。
 - **播放頁**：唱盤（十種黑膠顏色、四種唱盤、防塵蓋）、卡帶機（外殼顏色）、大型 VU 表、大封面與極簡版面；指針、LED、輝光管三種儀表，動畫跟著音樂走。
 - **小工具與自訂分頁**：「編輯版面」可拖曳、縮放、隱藏每個面板，並重排或隱藏導覽列頁面。可在 12 欄格線上新增自己的分頁，放進小工具（正在播放、迷你唱盤、VU、快速開關、時鐘、睡眠計時器、SPL／擴大機搭配／延遲／房間模態速算、測試音、便條）。版面可匯出與匯入。
-- **導覽**：應用程式內導覽與教學網站涵蓋這些新功能，包括「重低音設定」「房間診斷」與「自訂外觀與版面」流程。首次執行的精靈步驟會幫你挑面板、配色、桌布與播放頁樣式。
+- **導覽**：應用程式內導覽與教學網站涵蓋這些新功能，包括「重低音設定」「房間診斷」與「自訂外觀與版面」流程。
 - **扁平的硬體風介面**：低彩度面板、會亮的 ON／OFF 鍵、沒有裝飾圖形。介面與教學提供繁體中文與英文。
-- **設定精靈**：先問你想做什麼，安裝 Equalizer APO（隨附官方安裝程式），選裝置，備份後接管 `config.txt`，並安裝與串接 YouTube Music（比對雜湊）和 Spotify。
+- **三步設定**：選喇叭或耳機，接著即時檢查還缺什麼（Equalizer APO、這個輸出、寫入權限、重新開機），然後就完成。音樂來源是選用的，放在「設定」。
+- **誠實的狀態燈**：上方的燈只有在「現在播放的輸出」真的經過處理時才亮綠；沒有的話會說明原因並給解法。
+- **簡易與完整檢視**：預設的簡易檢視只留每天會用到的；完整檢視顯示所有參數、量測分頁與房間頁。在「⋯」選單或「設定」切換。
 - **更新、設定檔、備份與問題回報（給測試者）**：
   - 設定頁可以向 GitHub 查有沒有新版（一天最多一次、可關閉、絕不自動下載；有新版時設定的導覽鈕會出現小圓點，並顯示更新說明）。
   - 校正設定檔：把現在的房間矯正存成有名字的設定檔，可載入、重新命名、刪除、匯出／匯入（會驗證的 JSON），頂端列的 A/B 鍵可以在兩個設定檔之間切換。載入不會改變你的裝置或喇叭版面。

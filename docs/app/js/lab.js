@@ -37,6 +37,7 @@ export function bboxFromGlb(buf) {
   let off = 12;
   while (off + 8 <= buf.byteLength) {
     const len = dv.getUint32(off, true), type = dv.getUint32(off + 4, true);
+    if (off + 8 + len > buf.byteLength) throw new Error('GLB 檔不完整');
     if (type === 0x4E4F534A) return bboxFromGltfJson(JSON.parse(new TextDecoder().decode(new Uint8Array(buf, off + 8, len))));
     off += 8 + len;
   }

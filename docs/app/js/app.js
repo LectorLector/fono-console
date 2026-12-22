@@ -5,6 +5,7 @@ import { stereoOf } from './stereo.js';
 import { stereoPanel } from './stereoui.js';
 import { chainDb, logGrid, parseFilterText, normaliseRewFilters, rewResponseToCurve, parseRewTextCurve, smooth, interpCurve, roomModes, schroeder } from './dsp.js';
 import { knob, fader, toggle, selector, keys, h } from './widgets.js';
+import { holdFor, mergeMedia } from './media.js';
 import { openSetup } from './setup.js';
 import { startTour } from './tour.js';
 import * as audio from './audio.js';
@@ -213,7 +214,12 @@ function connectEvents() {
   es.onmessage = ev => {
     let m; try { m = JSON.parse(ev.data); } catch { return; }
     switch (m.t) {
-      case 'media': RT.media = m; RT.mediaAt = performance.now(); renderMedia(); refreshStatus(); libraryHooks.renderSessions(); break;
+      case 'media': {
+        const at = performance.now(), r = mergeMedia(m.sessions || [], RT.hold, at, id => { const o = (RT.media.sessions || []).find(x => x.id === id); return o ? livePos(o) : null; });
+        if (r.failed) toast(`${appName(RT.hold.id)} 沒有回應播放／暫停`, true);
+        RT.hold = r.hold; m.sessions = r.sessions;
+        RT.media = m; RT.mediaAt = performance.now(); renderMedia(); refreshStatus(); libraryHooks.renderSessions(); break;
+      }
       case 'bt': RT.bt = m.list || []; hpHooks.renderBT(); break;
       case 'art': renderMedia(); break;
       case 'meter': RT.meter = m.p || []; break;
@@ -237,8 +243,13 @@ function livePos(s) {
 }
 function mediaCmd(c, extra = {}) {
   const s = curSession();
+  if (s && c === 'toggle') {   // ask for the state the button shows, never a blind toggle
+    const want = s.status === 'Playing' ? 'Paused' : 'Playing', now = performance.now();
+    for (const x of RT.media.sessions) x.pos = livePos(x);
+    s.status = want; RT.mediaAt = now; RT.hold = holdFor(s.id, want, now); renderMedia();
+    c = want === 'Playing' ? 'play' : 'pause';
+  }
   post('/api/media', { c, id: s?.id, ...extra }).catch(() => {});
-  if (s && c === 'toggle') { s.status = s.status === 'Playing' ? 'Paused' : 'Playing'; s.pos = livePos(s); RT.mediaAt = performance.now(); renderMedia(); }
 }
 
 function progressTrack(cls = '') {

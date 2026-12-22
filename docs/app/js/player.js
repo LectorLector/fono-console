@@ -432,7 +432,7 @@ export function createPlayer(env) {
     requestAnimationFrame(() => requestAnimationFrame(() => scene.classList.remove('instant')));
   }
   function deckSync() {
-    if (D.busy) return;
+    if (D.busy) { if (!cur.playing) D.omegaTarget = 0; return; }   // a pause stops the platter at once, also in the middle of a sequence
     if (!cur.has) { if (D.rec || D.arm !== 'rest') deckEject(); else if (!D.lidOpen) { /* idle */ } return; }
     if (D.first) { deckInstant(); return; }
     if (!D.rec || D.albumKey !== cur.albumKey) { deckLoad(); return; }
@@ -440,7 +440,7 @@ export function createPlayer(env) {
     if (D.trackKey !== cur.trackKey) D.trackKey = cur.trackKey;
     if (cur.playing) {
       D.omegaTarget = omegaT();
-      if (D.arm === 'lift') { D.arm = 'cue'; setArm(armTo(cur.t), { lift: false, ms: 400 }); setTimeout(() => { if (D.arm === 'cue') D.arm = 'play'; }, 450); }
+      if (D.arm === 'lift') { D.arm = 'cue'; setArm(armTo(cur.t), { lift: false, ms: 400 }); setTimeout(() => { if (D.arm === 'cue' && !D.busy) { D.arm = 'play'; deckSync(); } }, 450); /* sync again: it may have been paused meanwhile */ }
       else if (D.arm === 'rest') deckCue();
     } else if (D.arm === 'play') { D.arm = 'lift'; D.omegaTarget = 0; armInner.classList.add('lifted'); }
     else D.omegaTarget = 0;
@@ -551,8 +551,8 @@ export function createPlayer(env) {
     const noSpin = reduced();
     // platter
     const tgt = noSpin ? 0 : (D.omegaTarget || 0);
-    D.omega += (tgt - D.omega) * (1 - Math.exp(-dt / (tgt > D.omega ? 0.22 : 0.55)));
-    if (Math.abs(D.omega) < 0.05 && tgt === 0) D.omega = 0;
+    D.omega += (tgt - D.omega) * (1 - Math.exp(-dt / (tgt > D.omega ? 0.22 : 0.3)));
+    if (Math.abs(D.omega) < 1 && tgt === 0) D.omega = 0;
     D.ang = (D.ang + D.omega * dt) % 360;
     if (visible === 'deck') {
       const tr = `rotate(${D.ang.toFixed(2)}deg)`;

@@ -94,7 +94,8 @@ for (const f of ['room-m.obj', 'room-cm.obj', 'room-mm.obj', 'room-zup.obj', 'ro
 test('OBJ bounding box extents (raw)', () => { const e = bboxFromObj(fx('room-m.obj').toString()).ext; near(e[0], 4.2, 1e-3); near(e[1], 2.5, 1e-3); near(e[2], 3.1, 1e-3); });
 test('bad files are rejected with a message', () => {
   throws(() => bboxFromObj(fx('empty.obj').toString()), /頂點/);
-  throws(() => bboxFromGlb(fx('bad.glb').buffer.slice(0, 40)), /GLB/);
+  throws(() => bboxFromGlb(new Uint8Array(fx('bad.glb')).buffer), /GLB/);   // copy: a small Buffer's .buffer is a shared pool
+  throws(() => bboxFromGlb(new Uint8Array(fx('room.glb')).buffer.slice(0, 40)), /GLB/);
   throws(() => bboxFromGltfJson({ meshes: [] }), /頂點|POSITION/);
   throws(() => bboxFromGlb(new ArrayBuffer(8)), /GLB/);
 });

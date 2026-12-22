@@ -278,7 +278,9 @@ function Poll-Meter {
   } catch {}
 }
 
-function Poll-BT {
+# Reading Bluetooth devices can take half a minute on a PC with many paired ones, so it runs in its own runspace:
+# media state, play / pause and the meter must never wait for it. It returns finished JSON lines; only this thread writes them.
+$btScript = {
   $list = @()
   try {
     $devs = @(Get-PnpDevice -Class Bluetooth -ErrorAction SilentlyContinue | Where-Object { $_.InstanceId -match '^(BTHENUM\\DEV_|BTHLE\\DEV_)' })
@@ -299,13 +301,39 @@ function Poll-BT {
       $h = @($hf | Where-Object { $_.FriendlyName -like "$name*" } | ForEach-Object { @{ id = "$($_.InstanceId)"; status = "$($_.Status)"; name = "$($_.FriendlyName)" } })
       $list += @{ name = $name; id = "$($d.InstanceId)"; battery = $bat; hfp = $h; connected = $conn; last = $last }
     }
+  } catch { return (@{ t = 'log'; msg = "bt: $($_.Exception.Message)" } | ConvertTo-Json -Compress) }
+  @{ t = 'bt'; list = $list } | ConvertTo-Json -Compress -Depth 6
+}
+$script:btJob = $null
+$script:btAgain = $false
+function Start-BT {
+  if ($script:btJob) { $script:btAgain = $true; return }
+  try {
+    $p = [PowerShell]::Create()
+    $null = $p.AddScript($btScript.ToString())
+    $script:btJob = @{ ps = $p; h = $p.BeginInvoke() }
   } catch { Log ("bt: " + $_.Exception.Message) }
-  Emit @{ t = 'bt'; list = $list }
+}
+function Finish-BT {
+  $j = $script:btJob; $script:btJob = $null
+  try { foreach ($l in $j.ps.EndInvoke($j.h)) { $script:out.WriteLine("$l"); $script:out.Flush() } } catch { Log ("bt: " + $_.Exception.Message) }
+  $j.ps.Dispose()
+  if ($script:btAgain) { $script:btAgain = $false; Start-BT }
+}
+
+# Play / pause to a wanted state. A plain toggle would do the opposite of what the button showed when the player changed meanwhile.
+function Set-Playing($s, [bool]$play) {
+  $done = if ($play) { @('Playing') } else { @('Paused', 'Stopped', 'Closed') }
+  if ($done -contains "$($s.GetPlaybackInfo().PlaybackStatus)") { return }
+  $op = if ($play) { $s.TryPlayAsync() } else { $s.TryPauseAsync() }
+  $r = Await $op ([bool]) 2500
+  # refused (not just slow): the player only offers the toggle
+  if ($r -eq $false -and $done -notcontains "$($s.GetPlaybackInfo().PlaybackStatus)") { $null = Await ($s.TryTogglePlayPauseAsync()) ([bool]) 2500 }
 }
 
 function Handle-Command($c) {
   switch ("$($c.c)") {
-    'bt' { Poll-BT; return }
+    'bt' { Start-BT; return }
     'setdef' { if ($script:audioOk -and $c.id) { try { [Fono.Audio]::SetDefault("$($c.id)") | Out-Null } catch { Log ("setdef: " + $_.Exception.Message) } }; Poll-Devices $true; return }
     'devices' { Poll-Devices $true; return }
   }
@@ -316,14 +344,14 @@ function Handle-Command($c) {
   $op = $null
   switch ("$($c.c)") {
     'toggle' { $op = $s.TryTogglePlayPauseAsync() }
-    'play'   { $op = $s.TryPlayAsync() }
-    'pause'  { $op = $s.TryPauseAsync() }
+    'play'   { Set-Playing $s $true }
+    'pause'  { Set-Playing $s $false }
     'next'   { $op = $s.TrySkipNextAsync() }
     'prev'   { $op = $s.TrySkipPreviousAsync() }
     'seek'   { $op = $s.TryChangePlaybackPositionAsync([long]([double]$c.pos * 10000000)) }
   }
   if ($op) { $null = Await $op ([bool]) 2500 }
-  $script:nextMedia = 0
+  $script:nextMedia = $sw.ElapsedMilliseconds + 120   # give the player a moment, then report the new state
 }
 
 # ------------------------------------------------------------ main loop
@@ -345,7 +373,8 @@ while ($true) {
   $now = $sw.ElapsedMilliseconds
   if ($script:winrtOk -and $now -ge $script:nextMedia) { $script:nextMedia = $now + 500; Poll-Media }
   if ($now -ge $nextDev) { $nextDev = $now + 4000; Poll-Devices $false }
-  if ($now -ge $script:nextBT) { $script:nextBT = $now + 60000; Poll-BT }
+  if ($now -ge $script:nextBT) { $script:nextBT = $now + 60000; Start-BT }
+  if ($script:btJob -and $script:btJob.h.IsCompleted) { Finish-BT }
   if ($script:audioOk -and $now -ge $nextMeter) { $nextMeter = $now + 70; Poll-Meter }
   Start-Sleep -Milliseconds 15
 }

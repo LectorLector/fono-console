@@ -1,5 +1,7 @@
 {
 "strings": {
+ "{} 沒有回應播放／暫停": "{} did not respond to play / pause",
+ "GLB 檔不完整": "The GLB file is incomplete",
  "／": " / ",
  "矯正範圍 {}：上限 {} Hz 是依房間尺寸算出的施羅德頻率（再往上是喇叭本身的聲音，房間 EQ 不該動），下限是喇叭自己的低頻滾降點（再往下喇叭發不出來，硬補只會讓它失真）；每一對左右喇叭用同一個範圍，取兩顆裡較高的滾降點。{}": "Correction range {}: the top, {} Hz, is the Schroeder frequency of the room size (above it is the speaker's own sound, a room EQ should not touch it), the bottom is the speaker's own bass roll-off (below it the speaker cannot play, forcing it only adds distortion); both speakers of a pair use the same range, from the higher of their two roll-offs. {}",
  "全部旁通": "Bypass all",

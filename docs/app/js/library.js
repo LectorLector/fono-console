@@ -287,7 +287,7 @@ function renderSessions() {
   const ss = C.RT.media.sessions || [];
   for (const s of ss) {
     const b = h('button', { class: 'chip' + (s.status === 'Playing' ? ' playing on' : '') , type: 'button', title: s.title, 'data-i18n-skip': '' }, h('i'), `${C.appName(s.id)}${isEn() ? ': ' : '：'}${s.title || '—'}`);
-    b.onclick = () => { C.pauseOthers(null, s.id); post('/api/media', { c: 'toggle', id: s.id }); };
+    b.onclick = () => { C.pauseOthers(null, s.id); post('/api/media', { c: s.status === 'Playing' ? 'pause' : 'play', id: s.id }); };
     box.append(b);
   }
   if (!ss.length) box.append(h('span', { class: 'muted' }, '目前沒有其他播放器在播放。'));

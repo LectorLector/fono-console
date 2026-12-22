@@ -9,9 +9,12 @@ import (
 	"testing"
 )
 
+// local: a request as Fono's own window sends it (httptest's default Host is example.com, which the server refuses).
+func local(r *http.Request) *http.Request { r.Host = "127.0.0.1:47811"; return r }
+
 func do(h http.Handler, method, url, body string) *httptest.ResponseRecorder {
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(method, url, strings.NewReader(body)))
+	h.ServeHTTP(rec, local(httptest.NewRequest(method, url, strings.NewReader(body))))
 	return rec
 }
 
@@ -99,5 +102,41 @@ func TestStaticAndGuide(t *testing.T) {
 		if r := do(h, "GET", u, ""); r.Code != 200 {
 			t.Errorf("%s -> %d", u, r.Code)
 		}
+	}
+}
+
+func TestLocalOnly(t *testing.T) {
+	_, h := newTestApp(t)
+	call := func(method, path, host string, hdr map[string]string) int {
+		r := httptest.NewRequest(method, path, strings.NewReader("{}"))
+		r.Host = host
+		for k, v := range hdr {
+			r.Header.Set(k, v)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code
+	}
+	const me = "127.0.0.1:47811"
+	for _, c := range []struct {
+		name, method, path, host string
+		hdr                      map[string]string
+		want                     int
+	}{
+		{"own page", "POST", "/api/state", me, map[string]string{"Origin": "http://" + me, "Sec-Fetch-Site": "same-origin"}, 200},
+		{"localhost", "GET", "/api/state", "localhost:47811", nil, 200},
+		{"DNS rebinding", "GET", "/api/state", "evil.example:47811", nil, 403},
+		{"other site POST", "POST", "/api/state", me, map[string]string{"Origin": "https://evil.example"}, 403},
+		{"other local port", "POST", "/api/state", me, map[string]string{"Origin": "http://127.0.0.1:9999"}, 403},
+		{"sandboxed frame", "POST", "/api/state", me, map[string]string{"Origin": "null"}, 403},
+		{"other site GET without Origin", "GET", "/api/state", me, map[string]string{"Sec-Fetch-Site": "cross-site"}, 403},
+		{"link to the page itself", "GET", "/", me, map[string]string{"Sec-Fetch-Site": "cross-site"}, 200},
+	} {
+		if got := call(c.method, c.path, c.host, c.hdr); got != c.want {
+			t.Errorf("%s: %d, want %d", c.name, got, c.want)
+		}
+	}
+	if got := call("GET", "/api/spotify/callback?error=x", me, map[string]string{"Sec-Fetch-Site": "cross-site"}); got == 403 {
+		t.Error("the Spotify sign-in must be able to return")
 	}
 }

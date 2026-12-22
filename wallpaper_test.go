@@ -31,7 +31,7 @@ func upload(h http.Handler, field, fname string, body []byte) *httptest.Response
 	fw, _ := mw.CreateFormFile(field, fname)
 	fw.Write(body)
 	mw.Close()
-	req := httptest.NewRequest("POST", "/api/wallpaper", &buf)
+	req := local(httptest.NewRequest("POST", "/api/wallpaper", &buf))
 	req.Header.Set("Content-Type", mw.FormDataContentType())
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
@@ -64,22 +64,22 @@ func TestWallpaperUploadList(t *testing.T) {
 		t.Fatalf("dup name: %d %s", rec.Code, rec.Body)
 	}
 	rec = httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest("GET", "/api/wallpaper", nil))
+	h.ServeHTTP(rec, local(httptest.NewRequest("GET", "/api/wallpaper", nil)))
 	if !strings.Contains(rec.Body.String(), "my pic.png") {
 		t.Fatal("list missing", rec.Body)
 	}
 	rec = httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest("GET", "/api/wallpaper/my%20pic.png", nil))
+	h.ServeHTTP(rec, local(httptest.NewRequest("GET", "/api/wallpaper/my%20pic.png", nil)))
 	if rec.Code != 200 || rec.Header().Get("Content-Type") != "image/png" || rec.Header().Get("X-Content-Type-Options") != "nosniff" {
 		t.Fatalf("serve %d %v", rec.Code, rec.Header())
 	}
 	rec = httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest("DELETE", "/api/wallpaper/my%20pic.png", nil))
+	h.ServeHTTP(rec, local(httptest.NewRequest("DELETE", "/api/wallpaper/my%20pic.png", nil)))
 	if rec.Code != 200 {
 		t.Fatal("delete", rec.Code)
 	}
 	rec = httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest("GET", "/api/wallpaper/my%20pic.png", nil))
+	h.ServeHTTP(rec, local(httptest.NewRequest("GET", "/api/wallpaper/my%20pic.png", nil)))
 	if rec.Code != 404 {
 		t.Fatal("deleted file still served", rec.Code)
 	}
@@ -104,14 +104,14 @@ func TestWallpaperRejects(t *testing.T) {
 	if rec := upload(h, "file", "edge.png", ok); rec.Code != 200 {
 		t.Errorf("exactly 8MB should pass: %d", rec.Code)
 	}
-	req := httptest.NewRequest("POST", "/api/wallpaper", strings.NewReader("not multipart"))
+	req := local(httptest.NewRequest("POST", "/api/wallpaper", strings.NewReader("not multipart")))
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	if rec.Code != 400 {
 		t.Errorf("non multipart: %d", rec.Code)
 	}
 	rec = httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest("PUT", "/api/wallpaper", nil))
+	h.ServeHTTP(rec, local(httptest.NewRequest("PUT", "/api/wallpaper", nil)))
 	if rec.Code != 405 {
 		t.Errorf("PUT: %d", rec.Code)
 	}
@@ -125,7 +125,7 @@ func TestWallpaperTraversal(t *testing.T) {
 	for _, n := range []string{"..%2Fsettings.json", "..%5Csettings.json", "%2e%2e/settings.json", "....//settings.json", "a.png%00.txt", "x.svg", ".png", "a/../../settings.json"} {
 		for _, m := range []string{"GET", "DELETE"} {
 			rec := httptest.NewRecorder()
-			h.ServeHTTP(rec, httptest.NewRequest(m, "/api/wallpaper/"+n, nil))
+			h.ServeHTTP(rec, local(httptest.NewRequest(m, "/api/wallpaper/"+n, nil)))
 			if rec.Code == 200 {
 				t.Errorf("%s %s returned 200", m, n)
 			}

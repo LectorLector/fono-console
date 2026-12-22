@@ -5,7 +5,7 @@ export function defaultState() {
   return {
     v: 1,
     theme: 'dark',
-    ui: { bypass: false, updateCheck: true, updateSeen: '', ab: { a: '', b: '', cur: '' }, lowLatency: false, lang: '', skin: 'mixer', accent: '', play: 'deck', meter: 'needle', vinyl: { color: 'black', deck: 'wood' }, cassette: { shell: 'clear' }, lid: true, setupDone: false, texture: { kind: 'auto', amount: 0.5 }, palette: { id: '' }, wall: { src: '', fit: 'cover', dim: 0.35, blur: 0, panelAlpha: 0.72, panelBlur: 16, immersive: true, ov: {} }, layout: {}, rail: { order: [], hidden: [] }, pages: [], features: { lib: true, hp: true, fir: true, rew: false, noise: false, modes: false, reverb: true, art: false, scan: false, refl: false, micpair: false, loud: false, target: true, decay: true, stereo: true } },
+    ui: { view: 'simple', bypass: false, updateCheck: true, updateSeen: '', ab: { a: '', b: '', cur: '' }, lowLatency: false, lang: '', skin: 'mixer', accent: '', play: 'deck', meter: 'needle', vinyl: { color: 'black', deck: 'wood' }, cassette: { shell: 'clear' }, lid: true, setupDone: false, texture: { kind: 'auto', amount: 0.5 }, palette: { id: '' }, wall: { src: '', fit: 'cover', dim: 0.35, blur: 0, panelAlpha: 0.72, panelBlur: 16, immersive: true, ov: {} }, layout: {}, rail: { order: [], hidden: [] }, pages: [], features: { lib: true, hp: true, fir: true, rew: false, noise: false, modes: false, reverb: true, art: false, scan: false, refl: false, micpair: false, loud: false, target: true, decay: true, stereo: true } },
     page: 'play',
     fx: {
       on: true, autoHeadroom: true, preamp: 0,
@@ -15,8 +15,8 @@ export function defaultState() {
       loud: { on: false, level: 70 },   // equal-loudness compensation (ISO 226): listening level in phon, reference 83
     },
     room: {
-      layout: '4.0',          // speaker layout: 'hp' headphones only | '2.0' front pair | '4.0' front + rear pair; '.1' / '.2' suffix = one / two subwoofers
-      mode: 'quadA', correction: true,
+      layout: '2.0',          // speaker layout: 'hp' headphones only | '2.0' front pair | '4.0' front + rear pair; '.1' / '.2' suffix = one / two subwoofers
+      mode: 'stereo', correction: true,
       hafler: false, rearLP: true, rearLPHz: 7000, xover: 100,
       measureTarget: 'FL', identify: 'FL',
       map: { FL: 'L', FR: 'R', SL: 'SL', SR: 'SR', SW1: 'LFE', SW2: 'C' },
@@ -34,7 +34,7 @@ export function defaultState() {
     hp: { profiles: {} },
     lib: { source: 'all', recent: [] },
     meas: { positions: 1, sweeps: 2, checks: true, level: -12, lfRise: 2, fmax: 0, maxFilters: 8, settleMs: 900, routeSaved: null, results: {} },   // routeSaved: the listening mode to put back while a measurement route is active (crash repair at start-up)
-    dev: { cm: '', spark: '', autoSwitch: true, sparkLoad: 'speakers' },
+    dev: { cm: '', spark: '', autoSwitch: true, sparkLoad: 'speakers', known: [] },   // known: every output seen so far, so one that is unplugged now is covered when it comes back
     rew: { port: 4735, exe: '', smoothing: 12, showModes: true },
     dims: { L: 3.5, W: 3.0, H: 2.6, rt60: 0.4 },
     mic: { deviceId: '', cal: {}, pairSweeps: 4, rtaAvg: 'live', channel: {} },   // channel[deviceId]: 'mix' | 'L' | 'R' (two mics on a merge cable)
@@ -76,6 +76,8 @@ export async function loadState() {
     const j = await r.json();
     // v5: texture was a boolean before the look system
     if (j?.ui && typeof j.ui.texture === 'boolean') j.ui.texture = j.ui.texture ? { kind: 'grain', amount: 0.5 } : { kind: 'none', amount: 0.5 };
+    // settings saved before the default became 2.0 and that never stored a layout were running as 4.0
+    if (j?.room && !j.room.layout) { j.room.layout = '4.0'; j.room.mode ||= 'quadA'; }
     const s = deepMerge(defaultState(), j);
     // corr may be null in defaults: keep saved objects.
     for (const k of ['FL', 'FR', 'SL', 'SR', 'SW1', 'SW2']) if (j?.room?.ch?.[k]?.corr) s.room.ch[k].corr = j.room.ch[k].corr;

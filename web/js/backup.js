@@ -41,11 +41,11 @@ export function restoredState(j) {
   return s;
 }
 
-/** Reset to defaults. keepDevices: keep the chosen outputs, the language, the microphone and "setup wizard done" so the app does not start from scratch. */
+/** Reset to defaults. keepDevices: keep the chosen outputs, the speaker layout, the language, the microphone and "setup wizard done" so the app does not start from scratch. */
 export function resetState(S, { keepDevices = true } = {}) {
   const d = defaultState();
   if (keepDevices) {
-    d.dev = { ...d.dev, ...S.dev };
+    d.dev = { ...d.dev, ...S.dev }; d.room.layout = S.room?.layout || d.room.layout;
     d.ui.setupDone = !!S.ui?.setupDone; d.ui.lang = S.ui?.lang || '';
     d.mic.deviceId = S.mic?.deviceId || '';
   }

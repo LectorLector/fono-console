@@ -18,6 +18,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -411,7 +412,44 @@ func (a *app) routes() http.Handler {
 		writeJSON(w, 200, map[string]bool{"ok": true})
 		go func() { time.Sleep(300 * time.Millisecond); a.bridge.Close(); os.Exit(0) }()
 	})
-	return mux
+	return localOnly(mux)
+}
+
+// isLoopbackHost: a Host / Origin host part that can only mean this computer.
+func isLoopbackHost(hostport string) bool {
+	host := hostport
+	if h, _, err := net.SplitHostPort(hostport); err == nil {
+		host = h
+	}
+	host = strings.Trim(strings.ToLower(host), "[]")
+	return host == "localhost" || host == "127.0.0.1" || host == "::1"
+}
+
+// localOnly keeps web pages out of the local server. Listening on 127.0.0.1 stops other computers, not other sites open in the
+// user's browser: a foreign Host means DNS rebinding, a foreign Origin / Sec-Fetch-Site means another site is calling the API
+// (which can change settings, start installers and switch devices). Top-level GET navigation stays possible: the Spotify sign-in
+// returns to /api/spotify/callback from accounts.spotify.com.
+func localOnly(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !isLoopbackHost(r.Host) {
+			errJSON(w, 403, "foreign-host", nil)
+			return
+		}
+		if o := r.Header.Get("Origin"); o != "" {
+			u, err := url.Parse(o)
+			if err != nil || u.Host != r.Host {
+				errJSON(w, 403, "foreign-origin", nil)
+				return
+			}
+		}
+		if strings.HasPrefix(r.URL.Path, "/api/") && r.URL.Path != "/api/spotify/callback" {
+			if s := r.Header.Get("Sec-Fetch-Site"); s == "cross-site" || s == "same-site" {
+				errJSON(w, 403, "foreign-site", nil)
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func (a *app) handleEvents(w http.ResponseWriter, r *http.Request) {

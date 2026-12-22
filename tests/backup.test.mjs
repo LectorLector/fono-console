@@ -50,9 +50,9 @@ test('round trip through JSON text', () => {
 
 suite('reset');
 test('resetState keeps devices, language, mic and setup progress when asked; resets the rest', () => {
-  const S = defaultState(); S.dev = { cm: 'G1', spark: 'G2', autoSwitch: false, sparkLoad: 'headphones' }; S.ui.setupDone = true; S.ui.lang = 'en'; S.mic.deviceId = 'mic1'; S.fx.bass = 5; S.profiles = [{ id: 'x' }]; S.room.ch.FL.gain = -4; S.ui.skin = 'deck';
+  const S = defaultState(); S.dev = { cm: 'G1', spark: 'G2', autoSwitch: false, sparkLoad: 'headphones', known: ['G1', 'G3'] }; S.room.layout = '4.0'; S.ui.setupDone = true; S.ui.lang = 'en'; S.mic.deviceId = 'mic1'; S.fx.bass = 5; S.profiles = [{ id: 'x' }]; S.room.ch.FL.gain = -4; S.ui.skin = 'deck';
   const k = resetState(S, { keepDevices: true });
-  eq(k.dev, S.dev); eq(k.ui.setupDone, true); eq(k.ui.lang, 'en'); eq(k.mic.deviceId, 'mic1'); eq(k.fx.bass, 0); eq(k.profiles, []); eq(k.room.ch.FL.gain, 0); eq(k.ui.skin, defaultState().ui.skin);
+  eq(k.dev, S.dev); eq(k.room.layout, '4.0'); eq(k.ui.setupDone, true); eq(k.ui.lang, 'en'); eq(k.mic.deviceId, 'mic1'); eq(k.fx.bass, 0); eq(k.profiles, []); eq(k.room.ch.FL.gain, 0); eq(k.ui.skin, defaultState().ui.skin);
   const a = resetState(S, { keepDevices: false }); eq(a, defaultState());
 });
 test('replaceState swaps the contents in place (same object reference)', () => {

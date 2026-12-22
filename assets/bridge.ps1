@@ -241,8 +241,8 @@ function Poll-Devices([bool]$force) {
       $pp = Get-ItemProperty -Path (Join-Path $k.PSPath 'Properties') -ErrorAction Stop
       $desc = $pp.'{a45c254e-df1c-4efd-8020-67d146a850e0},2'
       $ifn = $pp.'{b3f8fa53-0004-438e-9003-51a46e139bfc},6'
-      $hasEapo = $false
-      try { $fx = Get-ItemProperty -Path (Join-Path $k.PSPath 'FxProperties') -ErrorAction Stop; foreach ($q in $fx.PSObject.Properties) { if ("$($q.Value)" -match 'EACD2258-FCAC-4FF4-B36D-419E924A6D79|EC1CC9CE-FAED-4822-828A-82A81A6F018F') { $hasEapo = $true; break } } } catch {}
+      $hasEapo = $false; $fxOff = $false
+      try { $fx = Get-ItemProperty -Path (Join-Path $k.PSPath 'FxProperties') -ErrorAction Stop; foreach ($q in $fx.PSObject.Properties) { if ("$($q.Value)" -match 'EACD2258-FCAC-4FF4-B36D-419E924A6D79|EC1CC9CE-FAED-4822-828A-82A81A6F018F') { $hasEapo = $true; break } }; $fxOff = ($fx.'{1da5d803-d492-4edd-8c23-e0c0ffee7f0e},5' -eq 1) } catch {}
       # shared-mode mix format = PKEY_AudioEngine_DeviceFormat (a WAVEFORMATEX behind an 8 byte PROPVARIANT header); rate / bits are 0 when unreadable
       $rate = 0; $bits = 0; $ch = 0
       try {
@@ -253,12 +253,12 @@ function Poll-Devices([bool]$force) {
       # pend: Equalizer APO was added to this device after Windows started, so it is not active until a restart
       $pend = $false
       if ($hasEapo -and $script:audioOk) { try { $pend = [Fono.Reg]::ChangedSinceBoot("SOFTWARE\EqualizerAPO\Child APOs\$($k.PSChildName)") } catch {} }
-      $list += @{ guid = "$($k.PSChildName)"; name = "$desc"; iface = "$ifn"; eapo = $hasEapo; pend = [bool]$pend; rate = $rate; bits = $bits; ch = $ch; inp = [bool]$capIf["$ifn"] }
+      $list += @{ guid = "$($k.PSChildName)"; name = "$desc"; iface = "$ifn"; eapo = $hasEapo; fxoff = [bool]$fxOff; pend = [bool]$pend; rate = $rate; bits = $bits; ch = $ch; inp = [bool]$capIf["$ifn"] }
     } catch {}
   }
   $def = ''
   if ($script:audioOk) { try { $def = ([Fono.Audio]::DefaultId()) -replace '^\{0\.0\.0\.00000000\}\.', '' } catch {} }
-  $sig = (($list | ForEach-Object { $_.guid + ':' + $_.rate + ':' + $_.bits + ':' + $_.ch + ':' + $_.pend }) -join ',') + '|' + $def
+  $sig = (($list | ForEach-Object { $_.guid + ':' + $_.rate + ':' + $_.bits + ':' + $_.ch + ':' + $_.pend + ':' + $_.eapo + ':' + $_.fxoff }) -join ',') + '|' + $def
   if ($force -or $sig -ne $script:devSig) {
     $script:devSig = $sig
     Emit @{ t = 'devices'; list = $list; def = $def }

@@ -33,10 +33,9 @@ const isDac = g => !!g && g === C.S.dev.spark && g !== C.S.dev.cm;
 const label = d => `${d.name || '輸出'}${d.iface ? ' (' + d.iface + ')' : ''}`;
 const devList = () => (C.RT.devices || []).filter(d => !isSpeaker(d.guid));
 
+/** The stored profile of a device, or a draft: looking at a device must not create settings for it (the draft is stored on the first change). */
 function profileFor(guid, d) {
-  const P = C.S.hp.profiles;
-  if (!P[guid]) P[guid] = { name: d ? label(d) : guid, enabled: true, eqOn: true, fx: true, bass: 0, treble: 0, autoeq: null, crossfeed: { on: false, level: -6, fc: 700, delay: 0.3 } };
-  return P[guid];
+  return C.S.hp.profiles[guid] || { name: d ? label(d) : guid, enabled: true, eqOn: true, fx: true, bass: 0, treble: 0, autoeq: null, crossfeed: { on: false, level: -6, fc: 700, delay: 0.3 } };
 }
 
 function ensureSelection() {
@@ -84,7 +83,7 @@ function renderEditor() {
   const d = (C.RT.devices || []).find(x => x.guid === H.sel);
   if (!d) { box.append(h('p', { class: 'hint' }, '從左邊選一個耳機或輸出裝置。')); return; }
   const prof = profileFor(d.guid, d);
-  const upd = () => { C.saveState(); C.changed(); drawCurve(prof); renderDevices(); };
+  const upd = () => { C.S.hp.profiles[d.guid] = prof; C.saveState(); C.changed(); drawCurve(prof); renderDevices(); };
   const q = h('input', { type: 'text', placeholder: '搜尋耳機型號，例如 Px7、HD 650、WF-1000XM5', value: H.query, style: 'flex:1' });
   const res = h('div', { class: 'ae-results' });
   const search = async () => {

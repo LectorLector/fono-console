@@ -31,7 +31,7 @@ const check = (name, txt) => {
   if (d) issues.push(name + ': unbalanced If');
   for (const m of txt.matchAll(/Preamp: (-?[\d.]+) dB/g)) if (+m[1] > 0.01) issues.push(name + ': positive preamp ' + m[1]);
 };
-const base = () => { const s = defaultState(); s.dev.cm = '{cm}'; s.dev.spark = '{dac}'; return s; };
+const base = () => { const s = defaultState(); s.dev.cm = '{cm}'; s.dev.spark = '{dac}'; s.room.layout = '4.0'; return s; };
 const artCtx = { art: { rates: [44100, 48000, 96000, 192000], preampDb: -11.4 }, fir: { rates: [44100, 48000, 96000, 192000], chans: ['FL', 'FR'], latencyMs: 85.33 } };
 let n = 0;
 for (const mode of ['stereo', 'quadA', 'quadB', 'art', 'measure'])
@@ -127,7 +127,7 @@ console.log(issues.length ? 'issues:\n' + [...new Set(issues)].slice(0, 12).join
 // ------------------------------------------------------------------ b) ART robust
 console.log('== b) ART robust vs non-robust (demoroom 15 pts, CV leave-one-out and +-1 % drift)');
 {
-  const st = defaultState(), sp = spectra(demoMeasurements(), 260);
+  const st = defaultState(); st.room.layout = '4.0'; const sp = spectra(demoMeasurements(), 260);
   const o = { fc: 120, fLow: 35, capDb: 12, tau: 0.05, state: st };
   console.log(' '.repeat(20) + ART_BANDS.map(b => String(b).padStart(6)).join('') + '  dev dB (before->after)');
   let first = true; const res = {};

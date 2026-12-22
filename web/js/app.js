@@ -1151,7 +1151,7 @@ async function buildSettings() {
       h('div', { class: 'panel' }, ph('C', 'REW'),
         h('div', { style: 'display:grid;gap:10px' }, h('label', { class: 'field' }, h('span', {}, 'API 埠（預設 4735）'), port), h('label', { class: 'field' }, h('span', {}, 'roomeqwizard.exe 路徑（留空用預設位置）'), exe)),
         h('p', { class: 'hint' }, 'REW 5.20.14 以上支援 API。讀取量測與濾波器免費；由 API 觸發掃頻需要 REW Pro。')),
-      h('div', { class: 'panel' }, ph('E', '產生的設定檔', 'fono_console.txt'), preview), RT.sys?.platform === 'windows' || RT.sys?.demo ? chromePanel() : null]],
+      h('div', { class: 'panel' }, ph('E', '產生的設定檔', 'fono_console.txt'), preview)]],
   ];
   const bar = h('div', { class: 'tabs', role: 'tablist' }), panes = {};
   const show = id => { RT.stab = id; for (const b of bar.children) { const on = b.dataset.t === id; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); } for (const k in panes) panes[k].hidden = k !== id; };
@@ -1166,13 +1166,6 @@ async function buildSettings() {
 }
 function openSettings(tab) { if (tab === 'music') tab = 'data'; RT.stab = tab; goto('settings'); $(`#page-settings .tab[data-t="${tab}"]`)?.click(); }
 
-/** Optional: Chrome's own memory saver as user policies (off unless switched on here). */
-function chromePanel() {
-  const t = toggle({ label: 'Chrome 省記憶體', sub: '關閉背景執行、開啟記憶體節省（目前使用者的政策，可隨時關掉）', value: false,
-    onInput: v => post('/api/setup/chrome', { on: v }).then(() => toast(v ? '已套用，重開 Chrome 生效' : '已移除，重開 Chrome 生效')).catch(e => { t.set(!v); toast(e.message, true); }) });
-  api('/api/setup/status').then(st => t.set(!!st.chrome?.policy)).catch(() => {});
-  return h('div', { class: 'panel', 'data-pk': 'chrome' }, h('div', { class: 'ph' }, h('span', { class: 'tag' }, 'G'), h('h2', {}, 'Chrome 省記憶體政策'), h('span', { class: 'rule' })), t.el);
-}
 /** YouTube Music desktop app: install it, open its local API. Polls only while a download runs. */
 function ytmPanel() {
   const body = h('div', { class: 'ytm-rows' }), box = h('div', { class: 'panel', 'data-pk': 'ytm' }, h('div', { class: 'ph' }, h('span', { class: 'tag' }, 'Y'), h('h2', {}, 'YouTube Music 桌面版'), h('span', { class: 'rule' })), body);

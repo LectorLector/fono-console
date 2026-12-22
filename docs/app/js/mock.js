@@ -74,7 +74,7 @@ const AUTOEQ = ['- [Wireless Over-Ear Headphones](./oratory1990/over-ear/Wireles
   '- [Studio Monitor Headphones](./oratory1990/over-ear/Studio Monitor Headphones) by oratory1990',
   '- [True Wireless Buds](./Rtings/in-ear/True Wireless Buds) by Rtings'].join('\n');
 const AUTOEQ_FILE = 'Preamp: -6.2 dB\nFilter 1: ON LSC Fc 105 Hz Gain 5.5 dB Q 0.70\nFilter 2: ON PK Fc 180 Hz Gain -2.4 dB Q 0.9\nFilter 3: ON PK Fc 2600 Hz Gain 3.1 dB Q 2.1\nFilter 4: ON PK Fc 5400 Hz Gain -4.2 dB Q 3.0\nFilter 5: ON HSC Fc 10000 Hz Gain -2.0 dB Q 0.70\n';
-const SETUP = { eapo: { installed: true, config: 'C:\\Program Files\\EqualizerAPO\\config', bundled: true }, ytm: { installed: false, config: false, api: false, running: false, job: { state: 'idle' } }, chrome: { policy: false }, rew: { path: '' }, windows: true };
+const SETUP = { eapo: { installed: true, config: 'C:\\Program Files\\EqualizerAPO\\config', bundled: true }, ytm: { installed: false, config: false, api: false, running: false, job: { state: 'idle' } }, rew: { path: '' }, windows: true };
 
 // ---------------------------------------------------------------- wallpapers (kept as object URLs in memory)
 const WALL = new Map();
@@ -132,7 +132,6 @@ async function handle(path, opt = {}) {
   if (p === '/api/setup/status') return json(SETUP);
   if (p === '/api/setup/ytm-install') { SETUP.ytm.job = { state: 'running', step: '（示範）下載並比對 SHA-256…' }; setTimeout(() => { SETUP.ytm.installed = true; SETUP.ytm.job = { state: 'done', step: '（示範）已安裝' }; }, 2500); return json(SETUP.ytm.job); }
   if (p === '/api/setup/ytm-api') { SETUP.ytm.api = true; return json({ ok: true }); }
-  if (p === '/api/setup/chrome') { SETUP.chrome.policy = JSON.parse(opt.body || '{}').on; return json({ on: SETUP.chrome.policy }); }
   if (p.startsWith('/api/rew')) return json({ error: 'demo' }, 503);
   return json({ ok: true, demo: true });
 }

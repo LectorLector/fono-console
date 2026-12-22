@@ -66,8 +66,7 @@
    | 5 REW | 偵測安裝位置（可跳過）| 無 |
    | 6 Spotify | 說明如何建立開發者 App | 貼上 Client ID |
    | 7 YouTube Music | 從 GitHub 下載桌面版、**比對 SHA-256**、開啟 API 伺服器 | 安裝後登入一次 |
-   | 8 Chrome | 可選：關閉背景執行、開記憶體節省 | 預設不做 |
-   | 9 寫入 | 存到 `%APPDATA%\FonoConsole\settings.json` | 無 |
+   | 8 寫入 | 存到 `%APPDATA%\FonoConsole\settings.json` | 無 |
 
 3. 如果在第 2 步新增了裝置，**重新開機**。
 4. 只想重做某一步：`scripts\setup.cmd -Step 6`（多步：`-Step 3,9`）。
@@ -478,10 +477,10 @@ Windows 聲音設定 → 該裝置 → 設定 → 選 **7.1 環繞**（不是 5.
 
 - 把 `C:\Program Files\EqualizerAPO\config\config.backup-*.txt` 改名回 `config.txt`。
 - 設定 → 應用程式 → 移除「Fono Console」。設定檔會保留在 `%APPDATA%\FonoConsole`，可手動刪除。
-- Chrome 政策：執行 `setup.cmd -UndoChrome`。
+- Chrome 政策（只有舊版會加）：執行 `setup.cmd -UndoChrome`。
 
 **Chrome 或其他 App 開了很多程序**
-Chromium 的架構是：每個分頁、每個擴充功能、GPU 與網路服務各自一個程序，所以 20 個以上是正常的。真正影響記憶體的是擴充功能數量與背景常駐。設定腳本第 8 步可以幫你關閉背景常駐，並開啟記憶體節省模式。
+Chromium 的架構是：每個分頁、每個擴充功能、GPU 與網路服務各自一個程序，所以 20 個以上是正常的。真正影響記憶體的是擴充功能數量與背景常駐。想省記憶體，可以在 Chrome 設定的「效能」與「系統」裡自己調整。
 
 ---
 

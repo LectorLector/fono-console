@@ -9,19 +9,18 @@
     5. 偵測 REW
     6. Spotify：引導建立開發者 App，輸入你的 Client ID
     7. YouTube Music 桌面版：安裝（雜湊驗證）並開啟 API 伺服器
-    8. （可選）Chrome 省記憶體政策
-    9. 寫入 Fono Console 設定檔
+    8. 寫入 Fono Console 設定檔
 
   用法：
     scripts\setup.cmd                 # 互動式，全部步驟
-    scripts\setup.cmd -Step 6         # 只做第 6 步（可用逗號：-Step 3,4,9）
-    scripts\setup.cmd -UndoChrome     # 移除第 8 步加上的 Chrome 政策
+    scripts\setup.cmd -Step 6         # 只做第 6 步（可用逗號：-Step 3,4,8）
+    scripts\setup.cmd -UndoChrome     # 移除舊版第 8 步加上的 Chrome 政策
 
   每一步都會先問你，按 Enter 用括號內的預設值。不會上傳任何資料。
 #>
 [CmdletBinding()]
 param(
-  [int[]]$Step = @(1, 2, 3, 4, 5, 6, 7, 8, 9),
+  [int[]]$Step = @(1, 2, 3, 4, 5, 6, 7, 8),
   [switch]$UndoChrome
 )
 $ErrorActionPreference = 'Stop'
@@ -179,7 +178,7 @@ function Step3 {
       if (-not $x[1].Eapo) { Warn "$($x[1].Name) 還沒裝 Equalizer APO：回到第 2 步用 Device Selector 勾選它" }
     }
   }
-  if ($dev.Count) { $Plan['dev'] = $dev; Ok '已記下，第 9 步寫入' }
+  if ($dev.Count) { $Plan['dev'] = $dev; Ok '已記下，第 8 步寫入' }
   if ($cm -and (YesNo '要幫四顆喇叭取顯示名稱嗎？（只影響畫面）' $false)) {
     $spk = @{}
     foreach ($k in 'FL', 'FR', 'SL', 'SR') {
@@ -332,28 +331,18 @@ function Step7 {
   Info '第一次用 Fono Console 的曲庫時，YouTube Music 會跳出授權視窗，按「允許」即可。'
 }
 
-# ================================================================== 8
+# ================================================================== undo
 $ChromePol = 'HKCU:\Software\Policies\Google\Chrome'
-$ChromeVals = [ordered]@{ BackgroundModeEnabled = 0; HighEfficiencyModeEnabled = 1; MemorySaverModeEnabled = 1; MemorySaverModeSavings = 1 }
-function Step8 {
-  Title 8 'Chrome 省記憶體（可選）'
-  Info 'Chrome 一個分頁一個程序是正常設計；擴充功能（含 AI 助理類）會讓 Chrome 關視窗後仍在背景常駐。'
-  Info '這一步用「目前使用者」的政策：關閉背景執行、開啟記憶體節省模式（閒置分頁自動釋放）。'
-  Info '設定後 chrome://policy 會看得到，Chrome 會顯示「由你的機構管理」，這是正常的。'
-  if (-not (YesNo '套用？' $false)) { return }
-  New-Item -Path $ChromePol -Force | Out-Null
-  foreach ($k in $ChromeVals.Keys) { New-ItemProperty -Path $ChromePol -Name $k -Value $ChromeVals[$k] -PropertyType DWord -Force | Out-Null }
-  Ok '已套用，重開 Chrome 生效。要還原：scripts\setup.cmd -UndoChrome'
-}
+$ChromeVals = 'BackgroundModeEnabled', 'HighEfficiencyModeEnabled', 'MemorySaverModeEnabled', 'MemorySaverModeSavings'   # set by older versions of this script
 function Undo-Chrome {
   if (Test-Path $ChromePol) {
-    foreach ($k in $ChromeVals.Keys) { Remove-ItemProperty -Path $ChromePol -Name $k -ErrorAction SilentlyContinue }
+    foreach ($k in $ChromeVals) { Remove-ItemProperty -Path $ChromePol -Name $k -ErrorAction SilentlyContinue }
     if (-not (Get-Item $ChromePol).Property) { Remove-Item $ChromePol -Force }
   }
   Ok '已移除 Chrome 政策'
 }
 
-# ================================================================== 9
+# ================================================================== 8
 function Merge($obj, [hashtable]$h) {
   foreach ($k in $h.Keys) {
     $v = $h[$k]
@@ -364,8 +353,8 @@ function Merge($obj, [hashtable]$h) {
     } else { Set-Prop $obj $k $v }
   }
 }
-function Step9 {
-  Title 9 '寫入 Fono Console 設定'
+function Step8 {
+  Title 8 '寫入 Fono Console 設定'
   if ($Plan.Count -eq 0) { Info '這次沒有需要寫入的設定'; return }
   if (Fono-Running) { Warn 'Fono Console 正在執行，關閉後再寫入（否則會被它覆蓋）'; Pause-Until '關閉 Fono Console' }
   $j = Read-Json $SettingsPath
@@ -383,7 +372,7 @@ if ($UndoChrome) { Undo-Chrome; return }
 foreach ($n in ($Step | Sort-Object -Unique)) {
   try { & "Step$n" } catch { Warn "第 $n 步發生錯誤：$($_.Exception.Message)" }
 }
-if ($Step -contains 3 -and $Step -notcontains 9 -and $Plan.Count) { Step9 }
+if ($Step -contains 3 -and $Step -notcontains 8 -and $Plan.Count) { Step8 }
 Write-Host ''
 Ok '全部完成。若剛在 Device Selector 新增了裝置，請重新開機一次。'
 Info '接著打開 Fono Console：05 量測 →「一鍵校正」，跟著畫面做即可。'

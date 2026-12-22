@@ -66,8 +66,7 @@ To run it again: `⋯ → Setup wizard`.
    | 5 REW | Detects the install location (skippable) | Nothing |
    | 6 Spotify | Explains how to create a developer app | Paste the Client ID |
    | 7 YouTube Music | Downloads the desktop app from GitHub, **verifies the SHA-256**, enables the API server | Sign in once after installing |
-   | 8 Chrome | Optional: stop background running, enable memory saver | Off by default |
-   | 9 Save | Writes `%APPDATA%\FonoConsole\settings.json` | Nothing |
+   | 8 Save | Writes `%APPDATA%\FonoConsole\settings.json` | Nothing |
 
 3. If you added devices in step 2, **reboot**.
 4. To redo one step only: `scripts\setup.cmd -Step 6` (several steps: `-Step 3,9`).
@@ -478,10 +477,10 @@ Delay is only applied once all four speakers have been measured. You can also us
 
 - Rename `C:\Program Files\EqualizerAPO\config\config.backup-*.txt` back to `config.txt`.
 - Settings → Apps → uninstall "Fono Console". The settings stay in `%APPDATA%\FonoConsole`; delete them by hand if you wish.
-- Chrome policy: run `setup.cmd -UndoChrome`.
+- Chrome policy (only older versions added it): run `setup.cmd -UndoChrome`.
 
 **Chrome or another app opens many processes**
-Chromium runs one process per tab, per extension, plus GPU and network services, so 20 or more is normal. What really affects memory is the number of extensions and background persistence. Step 8 of the setup script can switch off background running and enable memory saver.
+Chromium runs one process per tab, per extension, plus GPU and network services, so 20 or more is normal. What really affects memory is the number of extensions and background persistence. To save memory, use Chrome's own Performance and System settings.
 
 ---
 

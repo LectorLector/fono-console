@@ -203,7 +203,6 @@ func (a *app) setupRoutes(mux *http.ServeMux) {
 		writeJSON(w, 200, map[string]any{
 			"eapo":    map[string]any{"installed": eapoErr == nil, "config": eapo, "bundled": bundledInstaller("EqualizerAPO") != ""},
 			"ytm":     map[string]any{"installed": ytmExe() != "" || a.demo, "config": ytmConfigPath() != "" || a.demo, "api": ytmAPIEnabled() || a.demo, "running": ytmRunning(), "job": ytmJob.snapshot()},
-			"chrome":  map[string]any{"policy": chromePolicyOn()},
 			"rew":     map[string]any{"path": findREW()},
 			"windows": !a.demo,
 		})
@@ -256,16 +255,5 @@ func (a *app) setupRoutes(mux *http.ServeMux) {
 			return
 		}
 		writeJSON(w, 200, map[string]bool{"ok": true})
-	})
-	mux.HandleFunc("/api/setup/chrome", func(w http.ResponseWriter, r *http.Request) {
-		var req struct {
-			On bool `json:"on"`
-		}
-		json.NewDecoder(r.Body).Decode(&req)
-		if err := setChromePolicy(req.On); err != nil {
-			errJSON(w, 500, "chrome", err)
-			return
-		}
-		writeJSON(w, 200, map[string]bool{"on": chromePolicyOn()})
 	})
 }

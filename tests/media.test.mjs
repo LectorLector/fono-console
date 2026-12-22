@@ -2,7 +2,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { test, ok, eq, suite, done } from './harness.mjs';
-import { HOLD_MAX, HOLD_MIN, holdFor, mergeMedia } from '../web/js/media.js';
+import { chooseSession, HOLD_MAX, HOLD_MIN, holdFor, keepPick, mergeMedia } from '../web/js/media.js';
 
 const ses = (status, pos = 10) => [{ id: 'a', status, pos }, { id: 'b', status: 'Paused', pos: 3 }];
 
@@ -26,6 +26,26 @@ test('a player that never follows shows its real state again and says so', () =>
 test('a press is dropped when the player closes; stopped counts as paused', () => {
   eq(mergeMedia([], holdFor('a', 'Playing', 0), 10).hold, null);
   eq(mergeMedia(ses('Stopped'), holdFor('a', 'Paused', 0), HOLD_MAX).failed, false);
+});
+
+suite('which player');
+const two = (sp, ch) => [{ id: 'chrome', status: ch }, { id: 'spotify', status: sp }], music = id => id === 'spotify';
+const who = (list, o) => chooseSession(list, o, music)?.id;
+test('Spotify wins over a browser that Windows calls current', () => {
+  eq(who(two('Playing', 'Paused'), { cur: 'chrome', last: 'chrome' }), 'spotify');
+  eq(who(two('Playing', 'Playing'), { cur: 'chrome', last: 'chrome' }), 'spotify');
+  eq(who(two('Paused', 'Paused'), { cur: 'chrome' }), 'spotify');
+});
+test('play resumes what pause stopped, and a browser that plays alone is shown', () => {
+  eq(who(two('Paused', 'Playing'), { cur: 'spotify', last: 'spotify' }), 'chrome');
+  eq(who(two('Paused', 'Paused'), { cur: 'spotify', last: 'chrome' }), 'chrome');
+  eq(who([], {}), undefined);
+});
+test('a choice by hand holds until another player starts', () => {
+  eq(who(two('Playing', 'Paused'), { pick: 'chrome' }), 'chrome');
+  eq(keepPick('chrome', two('Playing', 'Paused'), two('Playing', 'Paused')), 'chrome');
+  eq(keepPick('chrome', two('Paused', 'Paused'), two('Playing', 'Paused')), '');
+  eq(keepPick('chrome', two('Paused', 'Playing'), two('Playing', 'Playing')), 'chrome');
 });
 
 suite('bridge script');

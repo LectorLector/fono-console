@@ -5,7 +5,7 @@ import { stereoOf } from './stereo.js';
 import { stereoPanel } from './stereoui.js';
 import { chainDb, logGrid, parseFilterText, normaliseRewFilters, rewResponseToCurve, parseRewTextCurve, smooth, interpCurve, roomModes, schroeder } from './dsp.js';
 import { knob, fader, toggle, selector, keys, h } from './widgets.js';
-import { holdFor, mergeMedia } from './media.js';
+import { chooseSession, holdFor, keepPick, mergeMedia } from './media.js';
 import { openSetup } from './setup.js';
 import { startTour } from './tour.js';
 import * as audio from './audio.js';
@@ -218,7 +218,8 @@ function connectEvents() {
         const at = performance.now(), r = mergeMedia(m.sessions || [], RT.hold, at, id => { const o = (RT.media.sessions || []).find(x => x.id === id); return o ? livePos(o) : null; });
         if (r.failed) toast(`${appName(RT.hold.id)} 沒有回應播放／暫停`, true);
         RT.hold = r.hold; m.sessions = r.sessions;
-        RT.media = m; RT.mediaAt = performance.now(); renderMedia(); refreshStatus(); libraryHooks.renderSessions(); break;
+        RT.pick = keepPick(RT.pick, RT.media.sessions || [], m.sessions);
+        RT.media = m; RT.mediaAt = performance.now(); RT.last = curSession()?.id || RT.last; renderMedia(); refreshStatus(); libraryHooks.renderSessions(); break;
       }
       case 'bt': RT.bt = m.list || []; hpHooks.renderBT(); break;
       case 'art': renderMedia(); break;
@@ -233,7 +234,7 @@ function connectEvents() {
 
 function curSession() {
   const ss = RT.media.sessions || [];
-  return ss.find(s => s.id === RT.pick) || ss.find(s => s.id === RT.media.cur) || ss.find(s => s.status === 'Playing') || ss[0] || null;
+  return chooseSession(ss, { pick: RT.pick, last: RT.last, cur: RT.media.cur }, id => sourceOf(id) !== 'other');
 }
 function livePos(s) {
   if (!s) return 0;
@@ -246,7 +247,7 @@ function mediaCmd(c, extra = {}) {
   if (s && c === 'toggle') {   // ask for the state the button shows, never a blind toggle
     const want = s.status === 'Playing' ? 'Paused' : 'Playing', now = performance.now();
     for (const x of RT.media.sessions) x.pos = livePos(x);
-    s.status = want; RT.mediaAt = now; RT.hold = holdFor(s.id, want, now); renderMedia();
+    s.status = want; RT.pick = s.id; RT.mediaAt = now; RT.hold = holdFor(s.id, want, now); renderMedia();
     c = want === 'Playing' ? 'play' : 'pause';
   }
   post('/api/media', { c, id: s?.id, ...extra }).catch(() => {});
@@ -405,7 +406,7 @@ function renderMedia() {
   const box = $('#sessions'); box.innerHTML = '';
   for (const x of RT.media.sessions || []) {
     const c = h('button', { class: 'chip' + (x === s ? ' on' : '') + (x.status === 'Playing' ? ' playing' : ''), type: 'button' }, h('i'), appName(x.id));
-    c.onclick = () => { RT.pick = x.id; renderMedia(); };
+    c.onclick = () => { RT.pick = RT.last = x.id; renderMedia(); };
     box.append(c);
   }
   // mini strip
